@@ -92,6 +92,30 @@ To see the generated configuration, run the action `home_flow_explorer.export` f
 
 Not covered: logic inside Node-RED or AppDaemon, and anything behind templates. Add those by hand in the card.
 
+## What leaves the house
+
+The **What leaves the house** tab turns the map into a security view. The home boundary is drawn on the map, local links fade, and every link that goes out to the internet lights up. Each external node is marked as *informational* or *worth checking*, and tapping it explains what it receives.
+
+The list is built from what Home Assistant knows:
+
+- integrations that work through a vendor cloud, with what goes through them (commands, readings, video, voice, location) and a local alternative when one is common
+- entities exposed to Alexa or Google through Home Assistant Cloud, flagged when they include locks, alarms, gates, garage doors or cameras
+- Home Assistant Cloud: remote access and webhooks
+- automatic backups sent off-site, anonymous analytics, push notifications
+- add-ons that open a channel to the outside (Tailscale, Cloudflared and similar)
+- an external URL that is not Home Assistant Cloud, which usually means an open port on the router
+
+Three flows are generated for it: *What Amazon knows*, *What goes through Nabu Casa* and *If the internet goes down*.
+
+Two entities come with it, refreshed every 30 minutes and whenever the options change:
+
+| Entity | Meaning |
+|---|---|
+| `sensor.home_flow_explorer_external_flows` | number of flows that leave the house, with the list as an attribute |
+| `binary_sensor.home_flow_explorer_flows_worth_checking` | problem sensor, on when at least one flow is worth checking |
+
+The view only covers what goes through Home Assistant. A TV, a smart speaker or a camera can also talk to its cloud on its own, without Home Assistant knowing.
+
 ## Manual mode
 
 Without `source: auto` the card takes the whole map from its configuration: `nodes`, `edges`, `scenarios`, optional `boxes` and `layout`. A complete example is in [`examples/demo.yaml`](examples/demo.yaml), and [`examples/demo.html`](examples/demo.html) runs it in a browser without Home Assistant.

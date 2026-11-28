@@ -1,11 +1,11 @@
-// home-flow-explorer v2.0.0 — https://github.com/bonello78/home-flow-explorer — MIT
+// home-flow-explorer v2.1.0 — https://github.com/bonello78/home-flow-explorer — MIT
 // Interactive map of how messages travel through a smart home (Lovelace card).
 // No data inside: nodes, edges and scenarios come from the card configuration.
 const HFE_CSS = `
 :host{--bg:var(--primary-background-color,#f2f4f9);--panel:var(--card-background-color,#fff);--box:var(--secondary-background-color,#e7ebf4);
 --ink:var(--primary-text-color,#121829);--mute:var(--secondary-text-color,#596278);--line:var(--divider-color,#c3cad9);
---loc:#08867e;--cld:#d2470e;--wifi:#2d6be0;--zig:#c0237a;display:block;color:var(--ink);font-size:16px;line-height:1.5}
-:host([dark]){--loc:#3ee0cf;--cld:#ff8a5c;--wifi:#6ea2ff;--zig:#ff70b6}
+--loc:#08867e;--cld:#d2470e;--wifi:#2d6be0;--zig:#c0237a;--warn:#c62828;display:block;color:var(--ink);font-size:16px;line-height:1.5}
+:host([dark]){--loc:#3ee0cf;--cld:#ff8a5c;--wifi:#6ea2ff;--zig:#ff70b6;--warn:#ff6b6b}
 *{box-sizing:border-box;min-width:0}
 .wrap{padding:clamp(8px,2vw,24px)}
 h1{font-size:clamp(24px,3vw,34px);line-height:1.1;margin:0 0 6px;font-weight:600}
@@ -76,19 +76,41 @@ svg.run .e{opacity:.16}svg.run .e.on{opacity:1;stroke-width:5}
 .narrow .figw{padding:4px}
 .narrow .ni{position:fixed;left:12px;right:12px;top:auto;bottom:96px;max-width:none}
 .phone .cards{grid-template-columns:repeat(2,minmax(0,1fr))}.phone .chip{font-size:14px;padding:9px 11px}
-.phone dl div{grid-template-columns:minmax(0,1fr);gap:0}`;
+.phone dl div{grid-template-columns:minmax(0,1fr);gap:0}
+.sec{display:none;margin:0 0 12px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.sec.open{display:block}.sech{margin:0;font-size:16px}.sech b{font-size:24px;font-weight:600;margin-right:4px}
+.sech .wn{color:var(--warn);font-weight:500;margin-left:10px}.secn{font-size:13px;color:var(--mute);margin:4px 0 0}
+.secl{list-style:none;margin:12px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}
+.secl button{all:unset;box-sizing:border-box;display:flex;flex-direction:column;align-items:flex-start;width:100%;height:100%;cursor:pointer;border:1px solid var(--line);border-left:4px solid var(--cld);border-radius:10px;padding:9px 12px;font-size:14px;color:var(--mute)}
+.secl .w button{border-left-color:var(--warn)}.secl b{display:block;font-size:15px;font-weight:500;color:var(--ink);margin-bottom:2px}
+.lv{display:inline-block;font-size:12px;font-weight:500;padding:1px 8px;border-radius:20px;margin-bottom:4px;color:var(--panel);background:var(--cld)}.w .lv,.lv.w{background:var(--warn)}
+.wt{display:block;margin-top:auto;padding-top:4px;font-size:13px}
+.secl li.x{display:none}.sec.all .secl li.x{display:block}
+.more{font:inherit;font-size:14px;margin-top:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:8px 14px;min-height:40px;cursor:pointer}.sec.all .more{display:none}
+.nf{margin-top:10px;font-size:14px;color:var(--mute)}.nf p{margin:6px 0 0}
+svg.sec .e:not(.i){opacity:.15}svg.sec .e.i{stroke-width:4}svg.sec.run .e.on{opacity:1}
+svg.sec .bd{stroke:var(--cld);stroke-width:3;stroke-dasharray:none}svg.sec .bt{fill:var(--cld);font-weight:500}
+svg.sec .n.rk-info .nd{stroke:var(--cld);stroke-width:5}svg.sec .n.rk-warn .nd{stroke:var(--warn);stroke-width:6}
+svg.sec .n.rk-warn .core{fill:var(--warn)}
+svg.sec:not(.run) .n:not(.rk-info):not(.rk-warn):not(.zc){opacity:.55}`;
 
 const HFE_I18N = {
  it: {lead:'Scegli cosa succede e segui il messaggio un salto alla volta, dal dispositivo al cloud e ritorno.',
   hint:'Oppure tocca un dispositivo sulla mappa per vedere dove passa.',
-  groups:{gesti:'Gesti quotidiani',automazioni:'Automazioni',everyday:'Gesti quotidiani',automations:'Automazioni'},
+  groups:{gesti:'Gesti quotidiani',automazioni:'Automazioni',sicurezza:'Cosa esce di casa',everyday:'Gesti quotidiani',automations:'Automazioni',security:'Cosa esce di casa'},
+  secH:(n,w)=>`<b>${n}</b> ${n==1?'flusso esce':'flussi escono'} di casa${w?`<span class="wn">${w} da controllare</span>`:''}`,
+  secN:'Conta ciò che passa da Home Assistant. TV, Echo e telecamere possono parlare col cloud anche per conto loro. Tocca un flusso per vederlo sulla mappa.',
+  outside2:'fuori casa ↑ · confine di casa',more:n=>`Mostra tutti i ${n}`,
   out:'esce di casa',in:'resta in casa',steps:'passi',step:'Passo',of:'di',outside:'fuori casa ↑',inside:'in casa ↓',
   via:n=>n?`Ci passa in ${n} scenari`:'Nessuno scenario passa di qui',
   leg:['Cavo','Wi-Fi','Zigbee','Internet','Dentro il server','Resta in casa','Esce di casa'],
   prev:'Indietro',next:'Avanti',play:'Riproduci',pause:'Pausa',close:'Chiudi',scen:'Scenari',map:'Mappa'},
  en: {lead:'Pick what happens and follow the message one hop at a time, from the device to the cloud and back.',
   hint:'Or tap a device on the map to see which flows pass through it.',
-  groups:{gesti:'Everyday actions',automazioni:'Automations',everyday:'Everyday actions',automations:'Automations'},
+  groups:{gesti:'Everyday actions',automazioni:'Automations',sicurezza:'What leaves the house',everyday:'Everyday actions',automations:'Automations',security:'What leaves the house'},
+  secH:(n,w)=>`<b>${n}</b> ${n==1?'flow leaves':'flows leave'} the house${w?`<span class="wn">${w} worth checking</span>`:''}`,
+  secN:'Counts what goes through Home Assistant. TVs, Echo devices and cameras can also talk to the cloud on their own. Tap a flow to see it on the map.',
+  outside2:'internet ↑ · home boundary',more:n=>`Show all ${n}`,
   out:'leaves the house',in:'stays local',steps:'steps',step:'Step',of:'of',outside:'internet ↑',inside:'home ↓',
   via:n=>n?`Used by ${n} flows`:'No flow passes here',
   leg:['Cable','Wi-Fi','Zigbee','Internet','Inside the server','Stays local','Leaves the house'],
@@ -182,10 +204,10 @@ class HomeFlowExplorer extends HTMLElement {
     this.root.innerHTML = `<style>${HFE_CSS}</style><div class="wrap">
 ${c.title ? `<h1>${esc(c.title)}</h1>` : ''}<p class="lead">${esc(c.intro || t.lead)}</p>${c.note ? `<p class="note">${esc(c.note)}</p>` : ''}
 ${this.groups.length > 1 ? `<div class="tabs" role="tablist">${this.groups.map(g => `<button class="tab" role="tab" type="button" data-g="${esc(g)}">${esc(gl(g))}</button>`).join('')}</div>` : '<div style="height:14px"></div>'}
-<nav class="cards" aria-label="${t.scen}"></nav><p class="hint">${esc(t.hint)}</p>
+${this._secHtml()}<nav class="cards" aria-label="${t.scen}"></nav><p class="hint">${esc(t.hint)}</p>
 <div class="main"><div class="figw"><div class="mapw"></div>
 <div class="leg"><span><i style="border-color:var(--mute)"></i>${t.leg[0]}</span><span><i style="border-top-style:dashed;border-color:var(--wifi)"></i>${t.leg[1]}</span><span><i style="border-top-style:dotted;border-color:var(--zig)"></i>${t.leg[2]}</span><span><i style="border-top-style:dotted;border-color:var(--cld)"></i>${t.leg[3]}</span><span><i style="border-color:var(--loc)"></i>${t.leg[4]}</span><span><i class="dt" style="background:var(--loc)"></i>${t.leg[5]}</span><span><i class="dt" style="background:var(--cld)"></i>${t.leg[6]}</span></div>
-<div class="ni" role="dialog"><button class="nix" type="button" aria-label="${t.close}">×</button><h4></h4><p class="s"></p><p class="d"></p><h5></h5><div class="nil"></div></div></div>
+<div class="ni" role="dialog"><button class="nix" type="button" aria-label="${t.close}">×</button><h4></h4><p class="s"></p><p class="d"></p><div class="nf"></div><h5></h5><div class="nil"></div></div></div>
 <div class="ctl"><div class="cnt"><span class="cn"></span><b></b></div><button class="btn prev" type="button" aria-label="${t.prev}">${HFE_ICO.prev}</button><button class="btn pl" type="button"></button><button class="btn next" type="button" aria-label="${t.next}">${HFE_ICO.next}</button></div>
 <aside><h2 class="scT"></h2><p class="scS"></p><p class="off"></p><div class="step"><span class="tag"></span><h3></h3><p class="stD"></p><dl></dl></div><ol></ol></aside></div></div>`;
     this.mapw = this.$('.mapw'); this.fig = this.$('.figw'); this.wrap = this.$('.wrap');
@@ -198,11 +220,25 @@ ${this.groups.length > 1 ? `<div class="tabs" role="tablist">${this.groups.map(g
     this.mapw.onclick = e => { const g = e.target.closest('g.n'); if (g) this.info(g.dataset.id); };
     this.mapw.onkeydown = e => { const g = e.target.closest('g.n'); if (g && (e.key == 'Enter' || e.key == ' ')) { e.preventDefault(); this.info(g.dataset.id); } };
     this.$('.nix').onclick = () => this.$('.ni').classList.remove('open');
+    const mo = this.$('.more'); if (mo) mo.onclick = () => this.$('.sec').classList.add('all');
+    const sl = this.$('.secl'); if (sl) sl.onclick = e => { const b = e.target.closest('button'); if (b) this.info(b.dataset.n); };
     this.$('.nil').onclick = e => { const b = e.target.closest('button'); if (b) { this.$('.ni').classList.remove('open'); this.sel(+b.dataset.i, true); } };
     this.ro = new ResizeObserver(() => { try { this.resize(); } catch (e) { this.log('home-flow-explorer errore resize: ' + e); } }); this.ro.observe(this.wrap);
     try { this.resize(true); } catch (e) { this.log('home-flow-explorer errore draw: ' + (e && e.stack || e)); }
     const i0 = Math.max(0, this.S.findIndex(s => s.id === c.start));
     this.cards(this.S[i0].group || 'gesti'); this.sel(i0, c.autoplay !== false);
+  }
+  _flows() { return (this.c.security && this.c.security.flows) || []; }
+  _secHtml() {
+    const F = this._flows(), t = this.t, L = (this.c.security && this.c.security.labels) || {};
+    if (!F.length) return '';
+    const w = F.filter(f => f.level == 'warn').length;
+    return `<section class="sec"><p class="sech">${t.secH(F.length, w)}</p><p class="secn">${esc(t.secN)}</p><ul class="secl">${F.map((f, i) => `<li class="${f.level == 'warn' ? 'w' : 'i'}${i >= Math.max(6, w) ? ' x' : ''}"><button type="button" data-n="${esc(f.node)}"><span class="lv">${esc(L[f.level] || f.level)}</span><b>${esc(f.title)}</b>${esc(f.why)}${f.what && f.what.length ? `<span class="wt">${esc(f.what.join(' · '))}</span>` : ''}</button></li>`).join('')}</ul>${F.length > Math.max(6, w) ? `<button class="more" type="button">${esc(t.more(F.length))}</button>` : ''}</section>`;
+  }
+  _secMode() {
+    const on = this.grp == 'sicurezza' || this.grp == 'security';
+    const box = this.$('.sec'); if (box) box.classList.toggle('open', on);
+    if (this.svg) { this.svg.classList.toggle('sec', on); const bt = this.svg.querySelector('.bt'); if (bt) bt.textContent = on ? this.t.outside2 : this.t.outside; }
   }
   resize(force) {
     const w = this.wrap.clientWidth || 800;
@@ -263,7 +299,7 @@ ${this.groups.length > 1 ? `<div class="tabs" role="tablist">${this.groups.map(g
     h += this.B.map(b => `<rect class="bx" x="${b[0]}" y="${b[1]}" width="${b[2]}" height="${b[3]}" rx="14"/><text class="bxt" x="${b[0] + 12}" y="${b[1] + f2 + 4}">${esc(b[4])}</text>`).join('');
     h += (this.c.edges || []).map(([a, b, k]) => { const p = P[a], q = P[b]; if (!p || !q) return ''; return `<line class="e ${MC[k] || k}" data-k="${esc(key(a, b))}" x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}"/>`; }).join('');
     h += this.c.nodes.map(n => { const p = P[n.id]; if (!p) return ''; const [x, y, pos] = p, l = this.lab(x, y, pos || 'd', R, f1, f2);
-      return `<g class="n z${ZC[n.zone] || 'd'}" data-id="${esc(n.id)}" tabindex="0" role="button" aria-label="${esc(n.name)}"><circle class="hit" cx="${x}" cy="${y}" r="${R + 12}"/><circle class="nd" cx="${x}" cy="${y}" r="${R}"/><circle class="core" cx="${x}" cy="${y}" r="${R * .36}"/><rect class="pill" rx="6"/><text class="t1" x="${l[0]}" y="${l[1]}" text-anchor="${l[4]}">${esc(n.name)}</text><text class="t2" x="${l[2]}" y="${l[3]}" text-anchor="${l[4]}">${esc(n.sub)}</text></g>`; }).join('');
+      return `<g class="n z${ZC[n.zone] || 'd'}${n.risk ? ' rk-' + esc(n.risk) : ''}" data-id="${esc(n.id)}" tabindex="0" role="button" aria-label="${esc(n.name)}"><circle class="hit" cx="${x}" cy="${y}" r="${R + 12}"/><circle class="nd" cx="${x}" cy="${y}" r="${R}"/><circle class="core" cx="${x}" cy="${y}" r="${R * .36}"/><rect class="pill" rx="6"/><text class="t1" x="${l[0]}" y="${l[1]}" text-anchor="${l[4]}">${esc(n.name)}</text><text class="t2" x="${l[2]}" y="${l[3]}" text-anchor="${l[4]}">${esc(n.sub)}</text></g>`; }).join('');
     h += `<g class="pk" style="display:none"><circle class="halo" r="${R * 1.15}"/><circle class="dot" r="${R * .55}"/></g>`;
     // whole SVG built by the HTML parser: the most Safari-friendly way
     this.mapw.innerHTML = `<svg class="map" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${t.map}" style="height:${Math.round(fw * H / W)}px;--f1:${f1}px;--f2:${f2}px">${h}</svg>`;
@@ -273,6 +309,7 @@ ${this.groups.length > 1 ? `<div class="tabs" role="tablist">${this.groups.map(g
       if (!bs.length) return;
       const x0 = Math.min(...bs.map(b => b.x)) - 5, y0 = Math.min(...bs.map(b => b.y)) - 1, x1 = Math.max(...bs.map(b => b.x + b.width)) + 5, y1 = Math.max(...bs.map(b => b.y + b.height)) + 1;
       r.setAttribute('x', x0); r.setAttribute('y', y0); r.setAttribute('width', x1 - x0); r.setAttribute('height', y1 - y0); } catch (e) {} });
+    this._secMode();
     if (this.S.length) { this.mark(); this.place(); }
     if (this.c.debug && !this._dbg) { this._dbg = 1; setTimeout(() => this.report(), 2500); }
   }
@@ -322,7 +359,7 @@ ${this.groups.length > 1 ? `<div class="tabs" role="tablist">${this.groups.map(g
   }
   go(i) { this.si = i; this.mark(); this._panel(); this.run(); }
   cards(g) {
-    this.grp = g; const t = this.t;
+    this.grp = g; const t = this.t; this._secMode();
     this.root.querySelectorAll('.tab').forEach(b => b.setAttribute('aria-selected', b.dataset.g == g));
     this.$('.cards').innerHTML = this.S.map((c, i) => { if ((c.group || 'gesti') != g) return ''; const o = c.steps.some(s => s.out);
       return `<button class="chip ${o ? 'c' : 'l'}" type="button" data-i="${i}" aria-pressed="${i == this.sc}">${esc(c.title)}<small>${o ? t.out : t.in} · ${c.steps.length} ${t.steps}</small></button>`; }).join('');
@@ -338,6 +375,8 @@ ${this.groups.length > 1 ? `<div class="tabs" role="tablist">${this.groups.map(g
   info(id) {
     const n = this.nodes[id], L = this.S.map((c, i) => [c, i]).filter(([c]) => c.steps.some(s => s.path.includes(id)));
     this.$('.ni h4').textContent = n.name; this.$('.ni .s').textContent = n.sub || ''; this.$('.ni .d').textContent = n.info || '';
+    const F = this._flows().filter(f => f.node == id), lb = (this.c.security && this.c.security.labels) || {};
+    this.$('.nf').innerHTML = F.map(f => `<p><span class="lv ${f.level == 'warn' ? 'w' : ''}">${esc(lb[f.level] || f.level)}</span> ${esc(f.why)}</p>`).join('');
     this.$('.ni h5').textContent = this.t.via(L.length);
     this.$('.nil').innerHTML = L.map(([c, i]) => `<button type="button" data-i="${i}">${esc(c.title)}</button>`).join('');
     this.$('.ni').classList.add('open');

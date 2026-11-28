@@ -56,6 +56,23 @@ CONTROL_PRIORITY = [
 ]
 SENSOR_DOMAINS = {"binary_sensor", "sensor", "event"}
 
+# --- security ---
+SENSITIVE_DOMAINS = {"lock", "alarm_control_panel", "camera"}
+SENSITIVE_CLASSES = {"garage", "gate", "door", "lock", "garage_door"}
+SENSITIVE_WORDS = re.compile(r"\b(cancell\w*|garage|gate|portone|portoncino|serratur\w*|door ?lock|front ?door|allarm\w*|alarm)\b", re.I)
+KIND_OF_DOMAIN = {
+    "camera": "video", "media_player": "media", "lock": "security", "alarm_control_panel": "security",
+    "device_tracker": "location", "climate": "climate", "water_heater": "climate", "humidifier": "climate",
+    "light": "commands", "switch": "commands", "cover": "commands", "fan": "commands", "valve": "commands",
+    "vacuum": "commands", "lawn_mower": "commands", "sensor": "readings", "binary_sensor": "readings",
+}
+LOCAL_ALTERNATIVES = {
+    "tuya": "Tuya Local / LocalTuya", "meross_cloud": "Meross LAN", "tplink_tapo": "TP-Link Smart Home",
+    "smartthings": "Zigbee / Z-Wave", "ewelink": "SonoffLAN (local mode)", "sonoff": "SonoffLAN (local mode)",
+    "netatmo": "HomeKit Device", "ecobee": "HomeKit Device", "nest": "Matter", "hue": "Philips Hue (local)",
+    "yeelight_cloud": "Yeelight", "xiaomi_miio": "Xiaomi Miio (local token)", "broadlink": "Broadlink",
+}
+
 T = {
     "it": {
         "title": "Come viaggiano i messaggi in casa",
@@ -155,6 +172,48 @@ T = {
         "a_off_local": "Funziona anche senza internet.",
         "a_off_cloud": "Senza internet non si completa: passa da {cloud}.",
         "time_at": "alle {at}", "sunrise": "all'alba", "sunset": "al tramonto",
+        # security
+        "sec_title_amazon": "Cosa sa Amazon", "sec_title_nabu": "Cosa passa da Nabu Casa",
+        "sec_title_offline": "Se cade internet",
+        "sec_sum_amazon": "Quello che Amazon riceve dalla casa: voce, stato degli Echo e le entità che le hai esposto.",
+        "sec_sum_nabu": "Il tunnel verso Nabu Casa: da qui passano app da fuori, assistenti vocali, webhook e backup.",
+        "sec_sum_offline": "Quello che smette di funzionare senza internet. Il resto continua in casa.",
+        "sec_off_amazon": "Senza internet Amazon non riceve niente, e gli Echo non capiscono comandi.",
+        "sec_off_nabu": "Senza internet il tunnel cade: niente app da fuori, voce e backup remoti.",
+        "sec_off_offline": "Questo scenario è proprio il caso senza internet.",
+        "s_voice": "La voce va ad Amazon", "s_voice_t": "Ogni frase detta all'Echo viene registrata e interpretata nei server Amazon.",
+        "s_echo_state": "HA parla con gli Echo via cloud", "s_echo_state_t": "Alexa Media Player usa le API Amazon con le credenziali salvate in HA: volumi, media, annunci.",
+        "s_exposed": "Amazon conosce le entità esposte", "s_exposed_t": "La skill di Home Assistant riceve nome e stato delle entità esposte ad Alexa e può comandarle.",
+        "s_exposed_g": "Google conosce le entità esposte", "s_exposed_g_t": "Google Assistant riceve nome e stato delle entità esposte e può comandarle.",
+        "s_remote": "L'app entra da fuori", "s_remote_t": "Il tunnel lo apre HA verso Nabu Casa: sul router non serve nessuna porta aperta.",
+        "s_hooks": "Webhook raggiungibili da internet", "s_hooks_t": "Indirizzi Nabu Casa che, chiamati da fuori, arrivano dritti a un'integrazione o automazione.",
+        "s_backup": "Il backup esce di casa", "s_backup_t": "Una copia completa della configurazione va su {name}, cifrata con la chiave di backup.",
+        "s_stop": "Si ferma {name}", "s_stays": "Resta in casa", "s_stays_t": "Funzionano ancora {n} gruppi di dispositivi locali, automazioni e app dentro casa.",
+        "k_exposed": "Entità esposte", "k_sensitive": "Sensibili", "k_hooks": "Webhook", "k_dest": "Destinazione",
+        "k_level": "Livello", "k_what": "Cosa esce",
+        # flows
+        "f_cloud": "Comandi e stati di {n} dispositivi passano dal cloud {name}.", "f_cloud1": "Comandi e stati del dispositivo passano dal cloud {name}.",
+        "f_cloud_sens": "Passano dal cloud anche dispositivi di sicurezza ({items}).",
+        "f_local": "Per alcuni modelli c'è un'alternativa locale: {alt}.",
+        "f_voice": "{name} riceve {n} entità esposte tramite Nabu Casa.",
+        "f_voice_sens": "Tra queste ci sono comandi sensibili: {items}.",
+        "f_remote": "Accesso remoto attivo: l'app da fuori passa dal tunnel cifrato di Nabu Casa.",
+        "f_hooks": "{n} webhook di Nabu Casa ricevono chiamate da internet.",
+        "f_push": "Titolo e testo delle notifiche passano dai server push di Apple o Google.",
+        "f_backup": "Backup automatici inviati a {name}, cifrati.",
+        "f_analytics": "Statistiche anonime inviate a Home Assistant: {items}.",
+        "f_addon": "L'add-on {name} apre un canale verso l'esterno.",
+        "f_url": "È impostato un indirizzo esterno ({url}) che non è di Nabu Casa: controlla le porte aperte sul router.",
+        "f_object": "Servizio esterno aggiunto a mano.",
+        "lvl_warn": "da controllare", "lvl_info": "informativo",
+        "kinds": {"video": "video", "media": "media e voce", "security": "sicurezza", "location": "posizione",
+                  "climate": "clima", "commands": "comandi", "readings": "letture",
+                  "config": "configurazione completa", "notify": "notifiche", "stats": "statistiche"},
+        "voice_alexa": "Alexa", "voice_google": "Google", "via_nabu": "via Nabu Casa",
+        "analytics": "Statistiche HA", "analytics_sub": "analytics",
+        "addon_sub": "add-on", "backup_sub": "backup",
+        "an_items": {"base": "installazione", "usage": "integrazioni usate", "statistics": "numeri del sistema",
+                     "diagnostics": "errori", "snapshots": "dati dei dispositivi"},
     },
     "en": {
         "title": "How messages travel in our home",
@@ -251,6 +310,47 @@ T = {
         "a_off_local": "Works without internet.",
         "a_off_cloud": "Does not complete without internet: it goes through {cloud}.",
         "time_at": "at {at}", "sunrise": "at sunrise", "sunset": "at sunset",
+        # security
+        "sec_title_amazon": "What Amazon knows", "sec_title_nabu": "What goes through Nabu Casa",
+        "sec_title_offline": "If the internet goes down",
+        "sec_sum_amazon": "What Amazon gets from the house: your voice, the Echo devices' state and the entities you exposed.",
+        "sec_sum_nabu": "The tunnel to Nabu Casa: remote app access, voice assistants, webhooks and backups go through it.",
+        "sec_sum_offline": "What stops working without internet. Everything else keeps running at home.",
+        "sec_off_amazon": "Without internet Amazon gets nothing, and the Echo devices understand no commands.",
+        "sec_off_nabu": "Without internet the tunnel drops: no remote app, voice or remote backups.",
+        "sec_off_offline": "This flow is the no-internet case itself.",
+        "s_voice": "Your voice goes to Amazon", "s_voice_t": "Every phrase said to an Echo is recorded and processed on Amazon's servers.",
+        "s_echo_state": "HA talks to the Echo devices via the cloud", "s_echo_state_t": "Alexa Media Player uses Amazon's APIs with credentials stored in HA: volume, media, announcements.",
+        "s_exposed": "Amazon knows the exposed entities", "s_exposed_t": "The Home Assistant skill receives the name and state of entities exposed to Alexa and can control them.",
+        "s_exposed_g": "Google knows the exposed entities", "s_exposed_g_t": "Google Assistant receives the name and state of exposed entities and can control them.",
+        "s_remote": "The app comes in from outside", "s_remote_t": "Home Assistant opens the tunnel to Nabu Casa: no open port is needed on the router.",
+        "s_hooks": "Webhooks reachable from the internet", "s_hooks_t": "Nabu Casa addresses that, when called from outside, go straight to an integration or automation.",
+        "s_backup": "The backup leaves the house", "s_backup_t": "A full copy of the configuration goes to {name}, encrypted with the backup key.",
+        "s_stop": "{name} stops", "s_stays": "What stays home", "s_stays_t": "{n} groups of local devices, automations and the app at home keep working.",
+        "k_exposed": "Exposed entities", "k_sensitive": "Sensitive", "k_hooks": "Webhooks", "k_dest": "Destination",
+        "k_level": "Level", "k_what": "What leaves",
+        "f_cloud": "Commands and states of {n} devices go through the {name} cloud.", "f_cloud1": "Commands and state of the device go through the {name} cloud.",
+        "f_cloud_sens": "Security devices go through the cloud too ({items}).",
+        "f_local": "Some models have a local alternative: {alt}.",
+        "f_voice": "{name} receives {n} exposed entities through Nabu Casa.",
+        "f_voice_sens": "They include sensitive controls: {items}.",
+        "f_remote": "Remote access is on: the app away from home goes through the encrypted Nabu Casa tunnel.",
+        "f_hooks": "{n} Nabu Casa webhooks accept calls from the internet.",
+        "f_push": "Notification titles and text go through Apple's or Google's push servers.",
+        "f_backup": "Automatic backups sent to {name}, encrypted.",
+        "f_analytics": "Anonymous statistics sent to Home Assistant: {items}.",
+        "f_addon": "The {name} add-on opens a channel to the outside.",
+        "f_url": "An external address is set ({url}) that is not Nabu Casa: check for open ports on the router.",
+        "f_object": "External service added by hand.",
+        "lvl_warn": "worth checking", "lvl_info": "informational",
+        "kinds": {"video": "video", "media": "media and voice", "security": "security", "location": "location",
+                  "climate": "climate", "commands": "commands", "readings": "readings",
+                  "config": "full configuration", "notify": "notifications", "stats": "statistics"},
+        "voice_alexa": "Alexa", "voice_google": "Google", "via_nabu": "via Nabu Casa",
+        "analytics": "HA statistics", "analytics_sub": "analytics",
+        "addon_sub": "add-on", "backup_sub": "backup",
+        "an_items": {"base": "installation", "usage": "integrations in use", "statistics": "system figures",
+                     "diagnostics": "errors", "snapshots": "device data"},
     },
 }
 
@@ -877,10 +977,170 @@ def build(snap: dict, opts: dict) -> dict:
                           "offline": t["a_off_cloud"].format(cloud=", ".join(out_clouds)) if out_clouds else t["a_off_local"],
                           "steps": steps})
 
+    # ---------------- security: what leaves the house ----------------
+    ext = snap.get("external") or {}
+    flows: list[dict] = []
+    risk_rank = {"info": 1, "warn": 2}
+
+    def add_flow(fid: str, node: str, title: str, level: str, what: list[str], why: list[str],
+                 local: str | None = None) -> None:
+        flows.append({"id": fid, "node": node, "title": title, "level": level, "what": what,
+                      "why": " ".join(w for w in why if w), "local": local})
+        if node in g.nodes and risk_rank[level] > risk_rank.get(g.nodes[node].get("risk", ""), 0):
+            g.nodes[node]["risk"] = level
+
+    def ent_name(eid: str) -> str:
+        e = ent_by_id.get(eid) or {}
+        d = devices.get(e.get("device_id") or "")
+        return e.get("name") or (d or {}).get("name") or eid.split(".", 1)[-1].replace("_", " ")
+
+    def sensitive(eid: str) -> bool:
+        dom = eid.split(".")[0]
+        if dom in SENSITIVE_DOMAINS:
+            return True
+        e = ent_by_id.get(eid) or {}
+        if dom == "cover" and e.get("device_class") in SENSITIVE_CLASSES:
+            return True
+        if dom in ("switch", "button", "cover", "binary_sensor"):
+            return dom != "binary_sensor" and bool(SENSITIVE_WORDS.search(eid + " " + ent_name(eid)))
+        return False
+
+    # vendor clouds used by integrations
+    for grp in groups.values():
+        cloud = grp.get("cloud")
+        if not cloud:
+            continue
+        ents = [e["entity_id"] for d in grp["devices"] for e in ents_by_dev.get(d["id"], [])]
+        kinds = list(dict.fromkeys(KIND_OF_DOMAIN[x.split(".")[0]] for x in ents if x.split(".")[0] in KIND_OF_DOMAIN))
+        sens = [ent_name(x) for x in ents if sensitive(x)]
+        alt = LOCAL_ALTERNATIVES.get(grp["domain"])
+        n = len(grp["devices"])
+        add_flow("f_" + cloud, cloud, iname(grp["domain"]), "warn" if sens else "info",
+                 [t["kinds"][k] for k in kinds],
+                 [(t["f_cloud"] if n != 1 else t["f_cloud1"]).format(n=n, name=iname(grp["domain"])),
+                  t["f_cloud_sens"].format(items=", ".join(sens[:4])) if sens else "",
+                  t["f_local"].format(alt=alt) if alt else ""], alt)
+
+    cl = ext.get("cloud") or {}
+    exposed = ext.get("exposed") or {}
+    voice_nodes: dict[str, str] = {}
+    if has_nabu and cl.get("logged_in"):
+        for key, flag, label in (("cloud.alexa", "alexa", t["voice_alexa"]), ("cloud.google_assistant", "google", t["voice_google"])):
+            items = exposed.get(key) or []
+            if not cl.get(flag) or not items:
+                continue
+            nid = ("cloud_alexa_media" if flag == "alexa" and "cloud_alexa_media" in g.nodes else f"voice_{flag}")
+            if nid not in g.nodes:
+                g.node(nid, name=label, sub=t["via_nabu"], zone="cloud", info=t["f_voice"].format(n=len(items), name=label))
+                g.edge(nid, router_id, "internet")
+            g.edge(nid, "nabu", "internet")
+            voice_nodes[flag] = nid
+            sens = [ent_name(x) for x in items if sensitive(x)]
+            add_flow(f"f_voice_{flag}", nid, f"{label} · {t['via_nabu']}", "warn" if sens else "info",
+                     [t["kinds"]["commands"], t["kinds"]["readings"]],
+                     [t["f_voice"].format(n=len(items), name=label),
+                      t["f_voice_sens"].format(items=", ".join(sens[:5])) if sens else ""])
+        if cl.get("remote"):
+            add_flow("f_remote", "nabu", t["nabu"], "info", [t["kinds"]["commands"], t["kinds"]["readings"]],
+                     [t["f_remote"]])
+        if cl.get("cloudhooks"):
+            add_flow("f_hooks", "nabu", t["k_hooks"], "info", [t["kinds"]["commands"]],
+                     [t["f_hooks"].format(n=cl["cloudhooks"])])
+    if "push" in g.nodes:
+        add_flow("f_push", "push", t["push"], "info", [t["kinds"]["notify"]], [t["f_push"]])
+
+    backup_nodes: list[tuple[str, str]] = []
+    for agent in ext.get("backup_agents") or []:
+        dom = agent.split(".")[0]
+        if dom == "cloud" and has_nabu:
+            nid, name = "nabu", t["nabu"]
+        else:
+            nid, name = f"backup_{_slug(dom)}", iname(dom)
+            g.node(nid, name=_short(name, 12), sub=t["backup_sub"], zone="cloud", info=t["f_backup"].format(name=name))
+            g.edge(nid, router_id, "internet")
+        backup_nodes.append((nid, name))
+        add_flow(f"f_backup_{_slug(agent)}", nid, f"{t['backup_sub'].capitalize()} · {name}", "info",
+                 [t["kinds"]["config"]], [t["f_backup"].format(name=name)])
+
+    an = ext.get("analytics") or {}
+    an_on = [t["an_items"].get(k, k) for k, v in an.items() if v]
+    if an_on:
+        g.node("analytics", name=t["analytics"], sub=t["analytics_sub"], zone="cloud", info=t["f_analytics"].format(items=", ".join(an_on)))
+        g.edge("analytics", router_id, "internet")
+        add_flow("f_analytics", "analytics", t["analytics"], "info", an_on, [t["f_analytics"].format(items=", ".join(an_on))])
+
+    for ad in ext.get("addons") or []:
+        if not ad.get("started", True):
+            continue
+        nid = "addon_" + _slug(ad["slug"])
+        g.node(nid, name=_short(ad["name"], 12), sub=t["addon_sub"], zone="cloud", info=t["f_addon"].format(name=ad["name"]))
+        g.edge(nid, router_id, "internet")
+        add_flow("f_" + nid, nid, ad["name"], "info", [t["kinds"]["commands"]], [t["f_addon"].format(name=ad["name"])])
+
+    url = ext.get("external_url") or ""
+    if url and "nabu.casa" not in url and "ui.nabu" not in url:
+        add_flow("f_external_url", router_id, url, "warn", [], [t["f_url"].format(url=url)])
+
+    for o in objects:
+        if OBJECT_KINDS.get(o.get("kind", "")) == "cloud":
+            add_flow("f_obj_" + _slug(o["id"]), o["id"], o.get("name") or o["id"], "info", [], [o.get("info") or t["f_object"]])
+
+    # security flows on the map
+    sec_scen: list[dict] = []
+    amazon = next((gp for gp in groups.values() if gp["domain"] == "alexa_media"), None)
+    am_steps = []
+    if amazon and amazon.get("cloud"):
+        am_steps.append({"title": t["s_voice"], "path": g.via(amazon["node"], amazon["cloud"]), "out": True,
+                         "text": t["s_voice_t"]})
+        am_steps.append({"title": t["s_echo_state"], "path": g.via("ha", amazon["cloud"]), "out": True,
+                         "text": t["s_echo_state_t"]})
+    if "alexa" in voice_nodes:
+        items = exposed.get("cloud.alexa") or []
+        sens = [ent_name(x) for x in items if sensitive(x)]
+        am_steps.append({"title": t["s_exposed"], "path": g.via(voice_nodes["alexa"], "nabu", "ha"), "out": True,
+                         "text": t["s_exposed_t"],
+                         "data": [[t["k_exposed"], str(len(items))]] + ([[t["k_sensitive"], ", ".join(sens[:5])]] if sens else [])})
+    if am_steps:
+        sec_scen.append({"id": "s_amazon", "group": "sicurezza", "title": t["sec_title_amazon"],
+                         "summary": t["sec_sum_amazon"], "offline": t["sec_off_amazon"], "steps": am_steps})
+    if has_nabu:
+        nb = []
+        if cl.get("remote") and "away" in g.nodes:
+            nb.append({"title": t["s_remote"], "path": g.via("away", "nabu", "ha"), "out": True, "text": t["s_remote_t"]})
+        if "google" in voice_nodes:
+            items = exposed.get("cloud.google_assistant") or []
+            nb.append({"title": t["s_exposed_g"], "path": g.via(voice_nodes["google"], "nabu", "ha"), "out": True,
+                       "text": t["s_exposed_g_t"], "data": [[t["k_exposed"], str(len(items))]]})
+        if "alexa" in voice_nodes and not am_steps:
+            nb.append({"title": t["s_exposed"], "path": g.via(voice_nodes["alexa"], "nabu", "ha"), "out": True,
+                       "text": t["s_exposed_t"]})
+        if cl.get("cloudhooks"):
+            nb.append({"title": t["s_hooks"], "path": g.via("nabu", "ha"), "out": True, "text": t["s_hooks_t"],
+                       "data": [[t["k_hooks"], str(cl["cloudhooks"])]]})
+        for nid, name in backup_nodes:
+            if nid == "nabu":
+                nb.append({"title": t["s_backup"], "path": g.via("ha", "nabu"), "out": True,
+                           "text": t["s_backup_t"].format(name=name)})
+        if nb:
+            sec_scen.append({"id": "s_nabu", "group": "sicurezza", "title": t["sec_title_nabu"],
+                             "summary": t["sec_sum_nabu"], "offline": t["sec_off_nabu"], "steps": nb})
+    ext_nodes = list(dict.fromkeys(f["node"] for f in flows if f["node"] in g.nodes and g.nodes[f["node"]]["zone"] == "cloud"))
+    if ext_nodes:
+        off = [{"title": t["s_stop"].format(name=g.nodes[nid]["name"]), "path": g.via(nid, router_id), "out": True,
+                "text": next(f["why"] for f in flows if f["node"] == nid)} for nid in ext_nodes[:8]]
+        local_groups = [gp for gp in groups.values() if not gp.get("cloud")]
+        off.append({"title": t["s_stays"], "path": ["ha"], "text": t["s_stays_t"].format(n=len(local_groups))})
+        sec_scen.append({"id": "s_offline", "group": "sicurezza", "title": t["sec_title_offline"],
+                         "summary": t["sec_sum_offline"], "offline": t["sec_off_offline"], "steps": off})
+    scenarios.extend(sec_scen)
+    flows.sort(key=lambda f: (-risk_rank[f["level"]], f["title"].lower()))
+    security = {"flows": flows, "total": len(flows), "warn": sum(1 for f in flows if f["level"] == "warn"),
+                "labels": {"warn": t["lvl_warn"], "info": t["lvl_info"]}}
+
     # keep only the nodes that matter: every group stays, unused clouds go
     used = {x for s in scenarios for st in s["steps"] for x in st["path"]}
     for nid in list(g.nodes):
-        if g.nodes[nid]["zone"] == "cloud" and nid not in used and nid not in ("nabu", "push"):
+        if g.nodes[nid]["zone"] == "cloud" and nid not in used and nid not in ("nabu", "push") and not g.nodes[nid].get("risk"):
             # a vendor cloud with no flow still tells the story: keep it if a group depends on it
             if not any(gp.get("cloud") == nid for gp in groups.values()):
                 del g.nodes[nid]
@@ -901,6 +1161,7 @@ def build(snap: dict, opts: dict) -> dict:
         "nodes": node_list,
         "edges": edges,
         "scenarios": scenarios,
+        "security": security,
     }
 
 

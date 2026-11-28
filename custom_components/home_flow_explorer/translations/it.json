@@ -128,5 +128,17 @@
       "description": "Restituisce la configurazione della mappa generata, per controllarla o copiarla in una card."
     }
   },
-  "exceptions": {}
+  "exceptions": {},
+  "entity": {
+    "sensor": {
+      "external_flows": {
+        "name": "Flussi esterni"
+      }
+    },
+    "binary_sensor": {
+      "flows_to_check": {
+        "name": "Flussi da controllare"
+      }
+    }
+  }
 }

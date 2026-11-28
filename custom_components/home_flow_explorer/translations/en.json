@@ -128,5 +128,17 @@
       "description": "Returns the generated map configuration, to check it or copy it into a card."
     }
   },
-  "exceptions": {}
+  "exceptions": {},
+  "entity": {
+    "sensor": {
+      "external_flows": {
+        "name": "External flows"
+      }
+    },
+    "binary_sensor": {
+      "flows_to_check": {
+        "name": "Flows worth checking"
+      }
+    }
+  }
 }

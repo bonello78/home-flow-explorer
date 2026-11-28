@@ -63,6 +63,7 @@ async def async_snapshot(hass: HomeAssistant) -> dict[str, Any]:
             "name": e.name or e.original_name,
             "entity_category": e.entity_category.value if e.entity_category else None,
             "disabled": e.disabled_by is not None,
+            "device_class": e.device_class or e.original_device_class,
         })
 
     automations = []
@@ -80,6 +81,7 @@ async def async_snapshot(hass: HomeAssistant) -> dict[str, Any]:
         })
 
     return {
+        "external": _external(hass, [e["entity_id"] for e in entities if not e["disabled"]]),
         "language": hass.config.language,
         "host_label": host_label,
         "integrations": integrations,
@@ -136,3 +138,71 @@ def _device_entry_id(d) -> str | None:
             return val
     entries = getattr(d, "config_entries", None)
     return next(iter(entries), None) if entries else None
+
+
+# Add-ons that open a channel to the outside on purpose (slug fragments).
+EXTERNAL_ADDONS = (
+    "tailscale", "cloudflared", "zerotier", "wireguard", "ngrok", "duckdns", "letsencrypt",
+    "nginx_proxy", "npm", "remote", "frp", "openvpn", "teleport", "pangolin", "newt",
+)
+
+
+def _external(hass: HomeAssistant, entity_ids: list[str]) -> dict[str, Any]:
+    """What Home Assistant itself sends outside: Nabu Casa, voice exposure, backups, analytics, add-ons.
+
+    Every read is guarded: these are other integrations' internals and change between versions.
+    """
+    out: dict[str, Any] = {"cloud": None, "exposed": {}, "backup_agents": [], "analytics": None,
+                           "addons": [], "external_url": None}
+    # Nabu Casa
+    try:
+        cloud = hass.data.get("cloud")
+        if cloud is not None:
+            prefs = cloud.client.prefs
+            out["cloud"] = {
+                "logged_in": bool(getattr(cloud, "is_logged_in", False)),
+                "remote": bool(getattr(prefs, "remote_enabled", False)),
+                "alexa": bool(getattr(prefs, "alexa_enabled", False)),
+                "google": bool(getattr(prefs, "google_enabled", False)),
+                "cloudhooks": len(getattr(prefs, "cloudhooks", None) or {}),
+            }
+    except Exception:  # noqa: BLE001
+        _LOGGER.debug("Nabu Casa preferences not readable", exc_info=True)
+    # entities exposed to voice assistants
+    try:
+        from homeassistant.components.homeassistant.exposed_entities import async_should_expose
+
+        for assistant in ("cloud.alexa", "cloud.google_assistant", "conversation"):
+            out["exposed"][assistant] = [eid for eid in entity_ids if async_should_expose(hass, assistant, eid)]
+    except Exception:  # noqa: BLE001
+        _LOGGER.debug("Exposed entities not readable", exc_info=True)
+    # automatic backups and where they go
+    try:
+        manager = hass.data.get("backup")
+        agents = list(manager.config.data.create_backup.agent_ids) if manager is not None else []
+        out["backup_agents"] = [a for a in agents if a and not a.startswith(("backup.", "hassio."))]
+    except Exception:  # noqa: BLE001
+        _LOGGER.debug("Backup configuration not readable", exc_info=True)
+    # anonymous statistics
+    try:
+        analytics = hass.data.get("analytics")
+        if analytics is not None:
+            out["analytics"] = {k: bool(v) for k, v in analytics.preferences.items()}
+    except Exception:  # noqa: BLE001
+        _LOGGER.debug("Analytics preferences not readable", exc_info=True)
+    # add-ons that talk to the outside
+    try:
+        from homeassistant.components.hassio import get_addons_info
+
+        for slug, info in (get_addons_info(hass) or {}).items():
+            low = slug.lower()
+            if any(k in low for k in EXTERNAL_ADDONS):
+                out["addons"].append({"slug": slug, "name": (info or {}).get("name") or slug,
+                                      "started": (info or {}).get("state") in (None, "started")})
+    except Exception:  # noqa: BLE001
+        _LOGGER.debug("Add-on list not readable", exc_info=True)
+    try:
+        out["external_url"] = hass.config.external_url
+    except Exception:  # noqa: BLE001
+        pass
+    return out

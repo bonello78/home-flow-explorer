@@ -1,7 +1,13 @@
 # Changelog
 
-## Unreleased
+## 2.1.0
 
+This release is about the data that leaves the house.
+
+- New **What leaves the house** tab: home boundary on the map, outgoing links highlighted, external nodes marked as informational or worth checking
+- Flows read from Home Assistant: vendor clouds, entities exposed to Alexa and Google, Home Assistant Cloud remote access and webhooks, off-site backups, analytics, push notifications, add-ons that reach the outside, an external URL that is not Home Assistant Cloud
+- Generated flows: What Amazon knows, What goes through Nabu Casa, If the internet goes down
+- New entities: `sensor.home_flow_explorer_external_flows` and the problem sensor `binary_sensor.home_flow_explorer_flows_worth_checking`
 - Icon and logo: shown in Settings → Integrations (Home Assistant 2026.3 or later) and at the top of the README
 - Automations started by Home Assistant itself (start or shutdown), automations that only send a notification and triggers on many entities read better
 - Device registry read without the calls Home Assistant marks as deprecated

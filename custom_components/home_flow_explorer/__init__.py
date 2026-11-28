@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 import logging
 from pathlib import Path
 
@@ -21,6 +22,7 @@ from homeassistant.core import (
 from homeassistant.exceptions import HomeAssistantError, Unauthorized
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
 from .collect import async_snapshot
 from .const import CARD_FILE, DOMAIN, URL_BASE, VERSION
@@ -29,6 +31,8 @@ from .graph import build
 _LOGGER = logging.getLogger(__name__)
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+PLATFORMS = ["sensor", "binary_sensor"]
+SCAN_INTERVAL = timedelta(minutes=30)
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
@@ -56,18 +60,29 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Nothing to start: the map is built on request."""
+    """The map is built on request; the security sensors refresh on a schedule."""
+
+    async def _security() -> dict:
+        return (await async_graph(hass, entry)).get("security") or {}
+
+    coordinator = DataUpdateCoordinator(
+        hass, _LOGGER, config_entry=entry, name=DOMAIN, update_method=_security, update_interval=SCAN_INTERVAL
+    )
+    await coordinator.async_config_entry_first_refresh()
+    entry.runtime_data = coordinator
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_updated))
     return True
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload."""
-    return True
+    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 
 
 async def _updated(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Options changed: nothing is cached, the next request rebuilds the map."""
+    """Options changed: reload, so the sensors follow the new settings."""
+    await hass.config_entries.async_reload(entry.entry_id)
 
 
 @callback

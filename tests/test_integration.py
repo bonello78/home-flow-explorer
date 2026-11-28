@@ -154,3 +154,43 @@ async def test_automation_scenario(hass, fake_frontend):
     paths = [st["path"] for st in auto[0]["steps"]]
     assert paths[0][0] == "grp_zigbee2mqtt" and paths[0][-1] == "ha"
     assert paths[-1][-1] == "grp_netatmo" and auto[0]["steps"][-1].get("out") is True
+
+
+async def test_security_flows_and_sensors(hass, hass_ws_client):
+    """A cloud integration with a lock is worth checking; the sensors report it."""
+    assert await async_setup_component(hass, "http", {})
+    await _populate(hass)
+    lock_entry = MockConfigEntry(domain="nuki_cloud", title="Lock cloud")
+    lock_entry.add_to_hass(hass)
+    devreg = dr.async_get(hass)
+    door = devreg.async_get_or_create(config_entry_id=lock_entry.entry_id, identifiers={("nuki_cloud", "l1")},
+                                      manufacturer="Acme", name="Front door")
+    er.async_get(hass).async_get_or_create("lock", "nuki_cloud", "l1", device_id=door.id, suggested_object_id="front_door")
+    fake = {"nuki_cloud": {"name": "Lock cloud", "iot_class": "cloud_polling", "type": "device"}}
+    real = __import__("custom_components.home_flow_explorer.collect", fromlist=["x"])
+    orig = real.async_snapshot
+
+    async def snap(h):
+        data = await orig(h)
+        data["integrations"].update(fake)
+        return data
+
+    with patch("custom_components.home_flow_explorer.async_snapshot", snap):
+        result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], {
+            "router_name": "Router", "router_address": "", "ha_link": "router", "switch_name": "",
+            "wifi": "router", "ap_name": "", "host_label": "Mini PC"})
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], {
+            "excluded_integrations": [], "max_gestures": 5, "max_automations": 6, "automations": []})
+        await hass.async_block_till_done()
+        graph = await hass.services.async_call(DOMAIN, "export", {}, blocking=True, return_response=True)
+    sec = graph["security"]
+    by_node = {f["node"]: f for f in sec["flows"]}
+    assert by_node["cloud_nuki_cloud"]["level"] == "warn"
+    assert by_node["cloud_netatmo"]["level"] == "info"
+    assert sec["warn"] >= 1
+    assert any(s["group"] == "sicurezza" or s["id"] == "s_offline" for s in graph["scenarios"])
+    flows = hass.states.get("sensor.home_flow_explorer_external_flows")
+    check = hass.states.get("binary_sensor.home_flow_explorer_flows_worth_checking")
+    assert flows is not None and int(flows.state) == sec["total"], flows
+    assert check is not None and check.state == "on", check
