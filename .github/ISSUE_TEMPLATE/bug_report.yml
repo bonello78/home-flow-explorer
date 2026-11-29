@@ -1,0 +1,33 @@
+name: Bug report
+description: Something on the map is wrong or the integration fails
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Home Flow Explorer version
+      placeholder: "2.1.0"
+    validations:
+      required: true
+  - type: input
+    id: ha
+    attributes:
+      label: Home Assistant version
+      placeholder: "2026.11.3"
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you expected and what you saw instead. A screenshot of the map helps.
+    validations:
+      required: true
+  - type: textarea
+    id: export
+    attributes:
+      label: Map data (optional)
+      description: >
+        Output of the `home_flow_explorer.export` action, if useful. It describes your network:
+        remove names, addresses and anything you would not post publicly.
+      render: json

@@ -1,0 +1,10 @@
+name: Feature request
+description: A device, an integration or a flow the map should show
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like to see
+    validations:
+      required: true

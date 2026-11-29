@@ -1,17 +1,21 @@
 {
   "domain": "home_flow_explorer",
   "name": "Home Flow Explorer",
+  "after_dependencies": [
+    "analytics",
+    "automation",
+    "backup",
+    "cloud",
+    "hassio"
+  ],
   "codeowners": [
     "@bonello78"
   ],
   "config_flow": true,
   "dependencies": [
-    "http",
     "frontend",
+    "http",
     "websocket_api"
-  ],
-  "after_dependencies": [
-    "automation"
   ],
   "documentation": "https://github.com/bonello78/home-flow-explorer",
   "integration_type": "service",
