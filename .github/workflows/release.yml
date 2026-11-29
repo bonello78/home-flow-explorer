@@ -2,10 +2,12 @@ name: Release
 
 # A new version in manifest.json becomes a tag and a GitHub release,
 # with the notes taken from the matching CHANGELOG section.
+# It runs only after Validate has passed on main, so every release is validated.
 on:
-  push:
+  workflow_run:
+    workflows: [Validate]
+    types: [completed]
     branches: [main]
-    paths: [custom_components/home_flow_explorer/manifest.json]
   workflow_dispatch:
 
 permissions:
@@ -13,9 +15,12 @@ permissions:
 
 jobs:
   release:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
       - name: Create the release if the version is new
         env:
           GH_TOKEN: ${{ github.token }}
@@ -31,4 +36,4 @@ jobs:
             on {print}
           ' CHANGELOG.md > notes.md
           [ -s notes.md ] || echo "Home Flow Explorer $VERSION" > notes.md
-          gh release create "$TAG" --target "$GITHUB_SHA" --title "$VERSION" --notes-file notes.md
+          gh release create "$TAG" --target "$(git rev-parse HEAD)" --title "$VERSION" --notes-file notes.md

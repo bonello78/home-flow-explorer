@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.1.1
+
+- Checks on every change: hassfest, the HACS validation, the tests, the card and the translations
+- Releases are created automatically after the checks pass, with these notes
+- `manifest.json` lists its optional dependencies (analytics, backup, cloud, hassio); `hacs.json` no longer carries a leftover file name from the card-only days
+- Issue templates for bugs and feature requests
+
 ## 2.1.0
 
 This release is about the data that leaves the house.
