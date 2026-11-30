@@ -1,4 +1,4 @@
-// home-flow-explorer v2.1.1 — https://github.com/bonello78/home-flow-explorer — MIT
+// home-flow-explorer v2.1.2 — https://github.com/bonello78/home-flow-explorer — MIT
 // Interactive map of how messages travel through a smart home (Lovelace card).
 // No data inside: nodes, edges and scenarios come from the card configuration.
 const HFE_CSS = `
@@ -118,7 +118,7 @@ const HFE_I18N = {
 const HFE_ICO = {prev:'<svg viewBox="0 0 24 24"><path d="M15.4 5.4 14 4l-8 8 8 8 1.4-1.4L8.8 12z"/></svg>',
  next:'<svg viewBox="0 0 24 24"><path d="M8.6 18.6 10 20l8-8-8-8-1.4 1.4 6.6 6.6z"/></svg>',
  play:'<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>',pause:'<svg viewBox="0 0 24 24"><path d="M7 5h4v14H7zm6 0h4v14h-4z"/></svg>'};
-const ZC = {cloud:'c',net:'r',server:'s',device:'d'}, MC = {cable:'c',wifi:'w',zigbee:'z',internet:'i',internal:'p'};
+const ZC = {cloud:'c',net:'r',server:'s',device:'d'}, MC = {cable:'c',wifi:'w',zigbee:'z',internet:'i',internal:'p'}, POS = new Set(['u', 'd', 'l', 'r']);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const key = (a,b) => [a,b].sort().join('|');
 
@@ -283,7 +283,13 @@ ${this._secHtml()}<nav class="cards" aria-label="${t.scen}"></nav><p class="hint
     if (devB.length) H = rowsOf(devB, top + 45) - 30;
     // manual coordinates, when given, win
     const man = this.c.layout && this.c.layout[m ? 'mobile' : 'desktop'];
-    if (man) { ns.forEach(n => { if (man.nodes && man.nodes[n.id]) P[n.id] = man.nodes[n.id]; }); if (man.boxes) this.B = man.boxes; if (man.height) H = man.height; if (man.boundary) this.by = man.boundary; }
+    // manual layout comes from the card configuration: keep only numbers and the four label positions
+    const num = v => { const x = Number(v); return Number.isFinite(x) ? x : 0; };
+    if (man) {
+      ns.forEach(n => { const v = man.nodes && man.nodes[n.id]; if (Array.isArray(v)) P[n.id] = [num(v[0]), num(v[1]), POS.has(v[2]) ? v[2] : 'd']; });
+      if (Array.isArray(man.boxes)) this.B = man.boxes.filter(Array.isArray).map(b => [num(b[0]), num(b[1]), num(b[2]), num(b[3]), String(b[4] ?? '')]);
+      if (man.height) H = num(man.height) || H; if (man.boundary) this.by = num(man.boundary);
+    }
     this.P = P; this.W = W; this.H = H;
   }
   lab(x, y, pos, R, f1, f2) {
@@ -297,7 +303,7 @@ ${this._secHtml()}<nav class="cards" aria-label="${t.scen}"></nav><p class="hint
     const by = this.by;
     let h = this.c.nodes.some(n => n.zone == 'cloud') ? `<line class="bd" x1="10" y1="${by}" x2="${W - 10}" y2="${by}"/><text class="bt" x="${W - 10}" y="${by - 8}" text-anchor="end">${t.outside}</text><text class="bt" x="${W - 10}" y="${by + f2 + 6}" text-anchor="end">${t.inside}</text>` : '';
     h += this.B.map(b => `<rect class="bx" x="${b[0]}" y="${b[1]}" width="${b[2]}" height="${b[3]}" rx="14"/><text class="bxt" x="${b[0] + 12}" y="${b[1] + f2 + 4}">${esc(b[4])}</text>`).join('');
-    h += (this.c.edges || []).map(([a, b, k]) => { const p = P[a], q = P[b]; if (!p || !q) return ''; return `<line class="e ${MC[k] || k}" data-k="${esc(key(a, b))}" x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}"/>`; }).join('');
+    h += (this.c.edges || []).map(([a, b, k]) => { const p = P[a], q = P[b]; if (!p || !q) return ''; return `<line class="e ${esc(MC[k] || k)}" data-k="${esc(key(a, b))}" x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}"/>`; }).join('');
     h += this.c.nodes.map(n => { const p = P[n.id]; if (!p) return ''; const [x, y, pos] = p, l = this.lab(x, y, pos || 'd', R, f1, f2);
       return `<g class="n z${ZC[n.zone] || 'd'}${n.risk ? ' rk-' + esc(n.risk) : ''}" data-id="${esc(n.id)}" tabindex="0" role="button" aria-label="${esc(n.name)}"><circle class="hit" cx="${x}" cy="${y}" r="${R + 12}"/><circle class="nd" cx="${x}" cy="${y}" r="${R}"/><circle class="core" cx="${x}" cy="${y}" r="${R * .36}"/><rect class="pill" rx="6"/><text class="t1" x="${l[0]}" y="${l[1]}" text-anchor="${l[4]}">${esc(n.name)}</text><text class="t2" x="${l[2]}" y="${l[3]}" text-anchor="${l[4]}">${esc(n.sub)}</text></g>`; }).join('');
     h += `<g class="pk" style="display:none"><circle class="halo" r="${R * 1.15}"/><circle class="dot" r="${R * .55}"/></g>`;

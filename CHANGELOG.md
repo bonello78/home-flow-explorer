@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.1.2
+
+- Card: edge types from the configuration are escaped before they reach the map, and manual layout values (`layout.desktop` and `layout.mobile`: coordinates, boxes, height, boundary) are read as numbers, with label positions limited to `u`, `d`, `l`, `r`. A crafted configuration could otherwise add attributes or elements to the dashboard markup. Thanks to @frenck for the review.
+
 ## 2.1.1
 
 - Checks on every change: hassfest, the HACS validation, the tests, the card and the translations
