@@ -1,0 +1,45 @@
+name: Dependabot auto-merge
+
+# Unisce da sola la PR mensile di Dependabot solo se aggiorna esclusivamente
+# action ufficiali di GitHub (actions/*). L'unione avviene quando i controlli
+# obbligatori del ruleset di main (hassfest, hacs, tests, audit, card) sono verdi.
+# Action di terzi e libreria dei test restano da rivedere a mano.
+
+on: pull_request
+
+permissions:
+  contents: read
+
+jobs:
+  automerge:
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - id: meta
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+
+      - name: Solo action ufficiali di GitHub?
+        id: check
+        env:
+          ECOSYSTEM: ${{ steps.meta.outputs.package-ecosystem }}
+          DEPS: ${{ steps.meta.outputs.dependency-names }}
+        run: |
+          ok=true
+          [ "$ECOSYSTEM" = "github_actions" ] || ok=false
+          IFS=', ' read -ra names <<< "$DEPS"
+          for n in "${names[@]}"; do
+            [ -z "$n" ] && continue
+            case "$n" in actions/*) ;; *) ok=false ;; esac
+          done
+          echo "Dipendenze: $DEPS -> automerge=$ok"
+          echo "ok=$ok" >> "$GITHUB_OUTPUT"
+
+      - name: Attiva l'unione automatica
+        if: steps.check.outputs.ok == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: gh pr merge --auto --squash "$PR_URL"
