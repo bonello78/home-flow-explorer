@@ -1,13 +1,24 @@
+# Aggiornamenti automatici delle dipendenze di CI e test.
+# Home Flow Explorer non ha dipendenze a runtime (manifest.json: requirements vuoto).
 version: 2
 updates:
+  # Action dei workflow: una sola PR al mese con tutti gli aggiornamenti.
+  # Le action di terzi sono fissate a uno SHA: Dependabot aggiorna SHA e
+  # commento con la versione insieme.
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: "ci"
+
+  # Libreria dei test, fissata: ogni nuova versione arriva come PR e passa dai test.
   - package-ecosystem: pip
     directory: /
     schedule:
       interval: weekly
-    ignore:
-      # Newer releases need Python 3.14; the tests stay on 3.13 for now.
-      - dependency-name: pytest-homeassistant-custom-component
+    commit-message:
+      prefix: "test"
