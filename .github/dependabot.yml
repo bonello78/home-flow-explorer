@@ -8,3 +8,6 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      # Newer releases need Python 3.14; the tests stay on 3.13 for now.
+      - dependency-name: pytest-homeassistant-custom-component
