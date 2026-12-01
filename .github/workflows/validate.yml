@@ -15,12 +15,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: home-assistant/actions/hassfest@master
+      - uses: home-assistant/actions/hassfest@9e9565e68f5a70d874202871f4c4064d23814235 # master
 
   hacs:
     runs-on: ubuntu-latest
     steps:
-      - uses: hacs/action@main
+      - uses: hacs/action@1ebf01c408f29afcb6406bd431bc98fd8cbb15aa # main
         with:
           category: integration
 
@@ -33,6 +33,22 @@ jobs:
           python-version: "3.13"
       - run: pip install -r requirements_test.txt
       - run: python -m pytest -q tests
+
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Card does nothing beyond drawing the map
+        run: node tools/audit.mjs
+      - name: Card audit catches planted code
+        run: node tools/audit.mjs --self-test
+      - name: Integration does nothing beyond reading Home Assistant
+        run: python3 tools/audit.py
+      - name: Integration audit catches planted code
+        run: python3 tools/audit.py --self-test
 
   card:
     runs-on: ubuntu-latest

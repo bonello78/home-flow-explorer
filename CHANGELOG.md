@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.1.3
+
+Security: code audits and release checks. No functional changes.
+
+- `tools/audit.mjs` checks that the card does nothing beyond drawing the map, and `tools/audit.py` that the integration only reads Home Assistant; both run in CI together with a test that planted code is caught
+- Releases are checked right after they are published, and again every week: the tag must point at a commit on `main`, the release must carry no attached files, and the code at the tag must pass both audits
+- Third-party actions pinned to a commit, minimal workflow permissions, Dependabot for actions and test dependencies
+- New Security section in the README
+
 ## 2.1.2
 
 - Card: edge types from the configuration are escaped before they reach the map, and manual layout values (`layout.desktop` and `layout.mobile`: coordinates, boxes, height, boundary) are read as numbers, with label positions limited to `u`, `d`, `l`, `r`. A crafted configuration could otherwise add attributes or elements to the dashboard markup. Thanks to @frenck for the review.

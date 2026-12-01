@@ -116,6 +116,16 @@ Two entities come with it, refreshed every 30 minutes and whenever the options c
 
 The view only covers what goes through Home Assistant. A TV, a smart speaker or a camera can also talk to its cloud on its own, without Home Assistant knowing.
 
+## Security
+
+The card runs in your browser with your Home Assistant session, and the integration runs inside Home Assistant itself, so both are kept to what the map needs.
+
+The card makes no network requests of its own. It asks the integration for the map over one admin-only websocket command, and with `debug: true` it writes a line to Home Assistant's log. Everything that comes from the configuration is escaped before it reaches the page. The integration reads Home Assistant's registries and settings and nothing else: it opens no connections, starts no processes and writes no files.
+
+Every change is checked by CI before it can be released. `tools/audit.mjs` scans the card for anything outside that scope (network calls, storage, dynamic code, unexpected Home Assistant calls), then runs it in a sandbox to confirm it defines only the card and its picker entry. `tools/audit.py` does the same for the integration's Python code. Both audits also run against copies with planted code, to prove they would catch it. A release is created only after these checks pass on `main`.
+
+The Marketplace installs Home Flow Explorer from the source of the release tag, with no extra files. Once a week a job checks that the latest tag still points at a commit on `main`, that nothing has been attached to the release, and that the code at the tag still passes both audits.
+
 ## Manual mode
 
 Without `source: auto` the card takes the whole map from its configuration: `nodes`, `edges`, `scenarios`, optional `boxes` and `layout`. A complete example is in [`examples/demo.yaml`](examples/demo.yaml), and [`examples/demo.html`](examples/demo.html) runs it in a browser without Home Assistant.

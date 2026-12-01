@@ -1,0 +1,27 @@
+name: Verify release
+
+# Weekly check that the latest release still matches what was validated:
+# the tag points at a commit on main, nothing was attached to the release
+# afterwards, and the code at the tag passes both audits.
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: tools/verify-release.sh "$(gh release view --json tagName -q .tagName)"
