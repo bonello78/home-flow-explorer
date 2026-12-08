@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.1.4
+
+- "What leaves the house" no longer counts alarm clocks, timers and reminders as security devices. Alexa Media Player's "Ascending alarm" switches were making the Echo flows show up as security flows and turning on "Flows worth checking". Real alarm panels, locks, cameras, garage doors and gates are still flagged.
+
 ## 2.1.3
 
 Security: code audits and release checks. No functional changes.

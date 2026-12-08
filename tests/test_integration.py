@@ -194,3 +194,28 @@ async def test_security_flows_and_sensors(hass, hass_ws_client):
     check = hass.states.get("binary_sensor.home_flow_explorer_flows_worth_checking")
     assert flows is not None and int(flows.state) == sec["total"], flows
     assert check is not None and check.state == "on", check
+
+
+async def test_alarm_clocks_are_not_security(hass):
+    """Echo alarm clocks and timers are not security devices; real alarms still are."""
+    from custom_components.home_flow_explorer.graph import CLOCK_WORDS, SENSITIVE_WORDS
+
+    def flagged(eid, name):
+        text = CLOCK_WORDS.sub(" ", (eid + " " + name).replace("_", " "))
+        return bool(SENSITIVE_WORDS.search(text))
+
+    for eid, name in (
+        ("switch.cucina_echo_cucina_ascending_alarm", "Cucina Echo Cucina Ascending alarm"),
+        ("switch.echo_alarm_clock", "Alarm clock"),
+        ("switch.echo_sveglia", "Sveglia mattina"),
+        ("switch.echo_timer", "Kitchen timer"),
+        ("switch.echo_reminder", "Reminder"),
+    ):
+        assert not flagged(eid, name), eid
+    for eid, name in (
+        ("switch.alarm_system", "Alarm system"),
+        ("switch.allarme_casa", "Allarme casa"),
+        ("cover.cancello", "Cancello"),
+        ("switch.garage_timer", "Garage door timer"),
+    ):
+        assert flagged(eid, name), eid

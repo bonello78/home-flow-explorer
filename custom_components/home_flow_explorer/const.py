@@ -1,7 +1,7 @@
 """Constants for Home Flow Explorer."""
 
 DOMAIN = "home_flow_explorer"
-VERSION = "2.1.3"
+VERSION = "2.1.4"
 
 URL_BASE = "/home_flow_explorer_static"
 CARD_FILE = "home-flow-explorer.js"

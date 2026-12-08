@@ -60,6 +60,10 @@ SENSOR_DOMAINS = {"binary_sensor", "sensor", "event"}
 SENSITIVE_DOMAINS = {"lock", "alarm_control_panel", "camera"}
 SENSITIVE_CLASSES = {"garage", "gate", "door", "lock", "garage_door"}
 SENSITIVE_WORDS = re.compile(r"\b(cancell\w*|garage|gate|portone|portoncino|serratur\w*|door ?lock|front ?door|allarm\w*|alarm)\b", re.I)
+# Alarm clocks, timers and reminders (Alexa's "Ascending alarm", "Sveglia"...) are not security devices.
+CLOCK_WORDS = re.compile(
+    r"\b(?:ascending|wake ?up|snooze|alarm clocks?|alarm timers?|alarms? reminders?|timers?|reminders?|"
+    r"sveglie?|promemoria)\b(?:\s+(?:alarms?|allarmi?))?", re.I)
 KIND_OF_DOMAIN = {
     "camera": "video", "media_player": "media", "lock": "security", "alarm_control_panel": "security",
     "device_tracker": "location", "climate": "climate", "water_heater": "climate", "humidifier": "climate",
@@ -1002,7 +1006,8 @@ def build(snap: dict, opts: dict) -> dict:
         if dom == "cover" and e.get("device_class") in SENSITIVE_CLASSES:
             return True
         if dom in ("switch", "button", "cover", "binary_sensor"):
-            return dom != "binary_sensor" and bool(SENSITIVE_WORDS.search(eid + " " + ent_name(eid)))
+            text = CLOCK_WORDS.sub(" ", (eid + " " + ent_name(eid)).replace("_", " "))
+            return dom != "binary_sensor" and bool(SENSITIVE_WORDS.search(text))
         return False
 
     # vendor clouds used by integrations
