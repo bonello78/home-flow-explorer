@@ -8,6 +8,7 @@ into plain dicts, this module turns those dicts into the card configuration
 from __future__ import annotations
 
 from collections import Counter, deque
+import hashlib
 import re
 from typing import Any
 
@@ -373,6 +374,25 @@ TECH_NAMES = {"zigbee2mqtt": "Zigbee", "zha": "Zigbee", "deconz": "Zigbee", "zwa
 def _slug(text: str) -> str:
     s = re.sub(r"[^a-z0-9]+", "_", (text or "").lower()).strip("_")
     return s or "x"
+
+
+def _hash(text: str) -> str:
+    """Short stable digest, for ids that must not carry what they were made from (an email address, for example)."""
+    return hashlib.sha256((text or "").encode()).hexdigest()[:8]
+
+
+EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+")
+
+
+def _scrub(value: Any) -> Any:
+    """Replace any email address left in the output with a placeholder."""
+    if isinstance(value, str):
+        return EMAIL.sub("[email]", value)
+    if isinstance(value, list):
+        return [_scrub(v) for v in value]
+    if isinstance(value, dict):
+        return {k: _scrub(v) for k, v in value.items()}
+    return value
 
 
 def _short(text: str, n: int = 16) -> str:
@@ -1064,7 +1084,7 @@ def build(snap: dict, opts: dict) -> dict:
             g.node(nid, name=_short(name, 12), sub=t["backup_sub"], zone="cloud", info=t["f_backup"].format(name=name))
             g.edge(nid, router_id, "internet")
         backup_nodes.append((nid, name))
-        add_flow(f"f_backup_{_slug(agent)}", nid, f"{t['backup_sub'].capitalize()} · {name}", "info",
+        add_flow(f"f_backup_{_slug(dom)}_{_hash(agent)}", nid, f"{t['backup_sub'].capitalize()} · {name}", "info",
                  [t["kinds"]["config"]], [t["f_backup"].format(name=name)])
 
     an = ext.get("analytics") or {}
@@ -1158,7 +1178,7 @@ def build(snap: dict, opts: dict) -> dict:
     node_list.sort(key=lambda n: (zone_rank.get(n["zone"], 4), 0 if n["id"] == router_id else 1,
                                   server_order.index(n["id"]) if n["id"] in server_order else 99))
     used_boxes = {n.get("box") for n in node_list}
-    return {
+    return _scrub({
         "title": t["title"],
         "note": t["note"],
         "language": lang,
@@ -1167,7 +1187,7 @@ def build(snap: dict, opts: dict) -> dict:
         "edges": edges,
         "scenarios": scenarios,
         "security": security,
-    }
+    })
 
 
 def _analyze(cfg: dict) -> dict:
