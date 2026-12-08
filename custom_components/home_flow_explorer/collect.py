@@ -84,6 +84,8 @@ async def async_snapshot(hass: HomeAssistant) -> dict[str, Any]:
         "external": _external(hass, [e["entity_id"] for e in entities if not e["disabled"]]),
         "language": hass.config.language,
         "host_label": host_label,
+        "virtualization": _virtualization(hass),
+        "apps": _apps(hass),
         "integrations": integrations,
         "entries": [{"entry_id": e.entry_id, "domain": e.domain, "disabled": e.disabled_by is not None} for e in entries],
         "devices": devices,
@@ -115,8 +117,49 @@ async def async_choices(hass: HomeAssistant) -> dict[str, Any]:
         "aps": aps,
         "automations": sorted(((a["entity_id"], a["name"]) for a in snap["automations"]), key=lambda x: x[1].lower()),
         "host_label": snap["host_label"],
+        "host_suggestion": suggest_host_label(snap),
         "language": snap["language"],
     }
+
+
+def suggest_host_label(snap: dict[str, Any]) -> str:
+    """A name for the machine box: Proxmox when the Supervisor says the host is a KVM guest, else what HA reports."""
+    if str(snap.get("virtualization") or "").lower() == "kvm":
+        return "Proxmox · VM HAOS"
+    return snap.get("host_label") or ""
+
+
+def _virtualization(hass: HomeAssistant) -> str | None:
+    """`virtualization` from the Supervisor's host info (empty on bare metal)."""
+    try:
+        from homeassistant.components.hassio import get_host_info
+
+        return (get_host_info(hass) or {}).get("virtualization") or None
+    except Exception:  # noqa: BLE001
+        _LOGGER.debug("Host info not readable", exc_info=True)
+        return None
+
+
+# Supervisor apps recognised by slug, and the name shown for them.
+KNOWN_APPS = (("adguard", "AdGuard Home"), ("nodered", "Node-RED"), ("node-red", "Node-RED"),
+              ("tailscale", "Tailscale"), ("mosquitto", "Mosquitto"))
+
+
+def _apps(hass: HomeAssistant) -> list[dict[str, Any]]:
+    """Known Supervisor apps that are installed, with whether they are running."""
+    out: list[dict[str, Any]] = []
+    try:
+        from homeassistant.components.hassio import get_addons_info
+
+        for slug, info in (get_addons_info(hass) or {}).items():
+            low = slug.lower().replace("_", "")
+            for key, name in KNOWN_APPS:
+                if key.replace("-", "") in low.replace("-", ""):
+                    out.append({"slug": slug, "name": name, "started": (info or {}).get("state") in (None, "started")})
+                    break
+    except Exception:  # noqa: BLE001
+        _LOGGER.debug("App list not readable", exc_info=True)
+    return out
 
 
 def _device_entries(dev_reg) -> list:

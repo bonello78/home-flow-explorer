@@ -1,7 +1,7 @@
 """Constants for Home Flow Explorer."""
 
 DOMAIN = "home_flow_explorer"
-VERSION = "2.1.4"
+VERSION = "2.2.0"
 
 URL_BASE = "/home_flow_explorer_static"
 CARD_FILE = "home-flow-explorer.js"
@@ -27,8 +27,14 @@ OBJECT_KINDS = {
     "nas": "server",
     "server": "server",
     "cloud": "cloud",
+    "dns": "cloud",
+    "replica": "server",
     "device": "device",
     "other": "device",
 }
 
 MEDIA = ["cable", "wifi", "zigbee", "internet", "internal"]
+
+# Settings that can be exported and imported (the map's own configuration, nothing read from Home Assistant).
+TRANSFER_KEYS = (CONF_LANGUAGE, CONF_OBJECTS, CONF_HA_LINK, CONF_WIFI, CONF_HOST_LABEL, CONF_EXCLUDED,
+                 CONF_MAX_AUTOMATIONS, CONF_MAX_GESTURES, CONF_AUTOMATIONS)
