@@ -27,16 +27,19 @@
           "excluded_integrations": "Integrations to hide",
           "max_gestures": "How many everyday actions to generate",
           "max_automations": "How many automations to show",
-          "automations": "Automations to show (optional)"
+          "automations": "Automations to show (optional)",
+          "import_settings": "Import settings (optional)"
         },
         "data_description": {
           "excluded_integrations": "For example test integrations or devices you do not want on the map.",
-          "automations": "Leave empty and the ones that use the most devices are picked for you."
+          "automations": "Leave empty and the ones that use the most devices are picked for you.",
+          "import_settings": "Paste settings exported earlier to restore them, for example after a reinstall."
         }
       }
     },
     "error": {
-      "required": "This field is needed for the option you picked"
+      "required": "This field is needed for the option you picked",
+      "invalid_settings": "These settings could not be read. Paste the text exactly as it was exported."
     },
     "abort": {
       "already_configured": "Home Flow Explorer is already set up. Use Configure to change it."
@@ -51,7 +54,9 @@
           "add_object": "Add an object (router, access point, NAS, cloud…)",
           "edit_object": "Edit an object",
           "remove_object": "Remove objects",
-          "settings": "Map settings"
+          "settings": "Map settings",
+          "ha_switch": "Home Assistant behind a switch",
+          "transfer": "Export or import settings"
         }
       },
       "add_object": {
@@ -116,10 +121,28 @@
           "excluded_integrations": "For example test integrations or devices you do not want on the map.",
           "automations": "Leave empty and the ones that use the most devices are picked for you."
         }
+      },
+      "ha_switch": {
+        "title": "Home Assistant behind a switch",
+        "description": "Add the switch between the router and Home Assistant. Home Assistant will be shown connected to it.",
+        "data": {
+          "name": "Switch name",
+          "connected_to": "Switch connected to"
+        }
+      },
+      "transfer": {
+        "title": "Export or import settings",
+        "description": "This is the map configuration. Copy it to keep a backup. To restore it, for example after a reinstall, paste the saved text here and submit.",
+        "data": {
+          "settings": "Settings"
+        }
       }
     },
     "abort": {
       "nothing_to_remove": "There is nothing to remove."
+    },
+    "error": {
+      "invalid_settings": "These settings could not be read. Paste the text exactly as it was exported."
     }
   },
   "services": {

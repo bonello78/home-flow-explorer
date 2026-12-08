@@ -43,7 +43,8 @@ const ALLOWED = [
   // Every value that comes from the configuration or from Home Assistant goes through esc() or Number().
   [/\binnerHTML\b/g, 'innerHTML', null],
   // Map data from the integration: one websocket command, admin only on the server side.
-  [/\bcallWS\s*\(/g, 'callWS', /\bcallWS\s*\(\s*\{\s*type:\s*'home_flow_explorer\/graph'\s*\}\s*\)/g],
+  // It also sends the viewer's interface language, so the map text follows it.
+  [/\bcallWS\s*\(/g, 'callWS', /\bcallWS\s*\(\s*\{\s*type:\s*'home_flow_explorer\/graph'\s*,\s*language:\s*String\(this\._h\.language\s*\|\|\s*''\)\s*\}\s*\)/g],
   // Optional `debug: true`: writes layout figures to Home Assistant's own log, nowhere else.
   [/\bcallService\s*\(/g, 'callService', /\bcallService\s*\(\s*'system_log'\s*,\s*'write'\s*,/g],
   // Same debug line: the browser name helps tell Safari layout problems apart.

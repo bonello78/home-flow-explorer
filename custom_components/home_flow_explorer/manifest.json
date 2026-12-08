@@ -8,6 +8,9 @@
     "cloud",
     "hassio"
   ],
+  "categories": [
+    "computers_network.monitoring"
+  ],
   "codeowners": [
     "@bonello78"
   ],
@@ -23,5 +26,5 @@
   "issue_tracker": "https://github.com/bonello78/home-flow-explorer/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "2.1.4"
+  "version": "2.2.0"
 }

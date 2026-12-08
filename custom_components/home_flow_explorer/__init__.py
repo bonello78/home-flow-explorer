@@ -91,10 +91,16 @@ def _entry(hass: HomeAssistant) -> ConfigEntry | None:
     return entries[0] if entries else None
 
 
-async def async_graph(hass: HomeAssistant, entry: ConfigEntry) -> dict:
-    """Build the card configuration from the current registries."""
+async def async_graph(hass: HomeAssistant, entry: ConfigEntry, language: str | None = None) -> dict:
+    """Build the card configuration from the current registries.
+
+    `language` is the viewer's language (the card sends it). It is used only while the
+    "Text language" option is on Automatic; otherwise the option wins.
+    """
     snap = await async_snapshot(hass)
     opts = {**entry.data, **entry.options}
+    if opts.get("language") not in ("it", "en") and language:
+        opts["language"] = language[:2].lower()
     try:
         return build(snap, opts)
     except Exception as err:  # noqa: BLE001
@@ -102,7 +108,7 @@ async def async_graph(hass: HomeAssistant, entry: ConfigEntry) -> dict:
         raise HomeAssistantError(f"Could not build the map: {err}") from err
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/graph"})
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/graph", vol.Optional("language"): str})
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_graph(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
@@ -112,7 +118,7 @@ async def ws_graph(hass: HomeAssistant, connection: websocket_api.ActiveConnecti
         connection.send_error(msg["id"], "not_configured", "Home Flow Explorer is not set up")
         return
     try:
-        data = await async_graph(hass, entry)
+        data = await async_graph(hass, entry, msg.get("language"))
     except HomeAssistantError as err:
         connection.send_error(msg["id"], "build_failed", str(err))
         return

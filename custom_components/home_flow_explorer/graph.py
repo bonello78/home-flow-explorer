@@ -78,6 +78,9 @@ LOCAL_ALTERNATIVES = {
     "yeelight_cloud": "Yeelight", "xiaomi_miio": "Xiaomi Miio (local token)", "broadlink": "Broadlink",
 }
 
+# Local alternatives that do not carry a camera's live video.
+NO_LIVE_VIDEO = {"HomeKit Device"}
+
 T = {
     "it": {
         "title": "Come viaggiano i messaggi in casa",
@@ -86,7 +89,8 @@ T = {
         "host": "Server", "mqtt": "MQTT", "mqtt_sub": "broker", "z2m": "Z2M", "z2m_sub": "Zigbee2MQTT",
         "coord": "Coordinatore", "coord_sub": "Zigbee", "zw_coord": "Controller", "zw_sub": "Z-Wave",
         "matter": "Matter", "matter_sub": "server",
-        "phones": "Telefoni", "phones_sub": "{n} app", "away": "Telefono", "away_sub": "fuori casa",
+        "phones": "Telefoni", "phones_mixed": "App companion",
+        "pkind": {"phone": "telefono", "tablet": "tablet", "watch": "orologio", "computer": "computer"}, "phones_sub": "{n} app", "away": "Telefono", "away_sub": "fuori casa",
         "nabu": "Nabu Casa", "nabu_sub": "accesso remoto", "push": "Notifiche push", "push_apns": "APNs",
         "push_fcm": "FCM", "push_both": "APNs / FCM", "cloud_sub": "cloud",
         "devices": "{n} dispositivi", "device": "1 dispositivo",
@@ -99,7 +103,7 @@ T = {
         "cloud_info": "Il cloud usato dall'integrazione {name}: i comandi e gli stati passano da qui.",
         "nabu_info": "Tunnel cifrato che Home Assistant apre verso Nabu Casa: lo usano l'app fuori casa e gli assistenti vocali.",
         "push_info": "Il servizio che consegna le notifiche dell'app di Home Assistant ai telefoni.",
-        "phones_info": "Telefoni e tablet con l'app di Home Assistant: {names}.",
+        "phones_info": "Dispositivi con l'app di Home Assistant: {names}.",
         "away_info": "Il telefono su rete mobile, con l'app di Home Assistant.",
         "ha_info": "Il centro di tutto: integrazioni, automazioni e interfaccia.",
         "mqtt_info": "Broker MQTT: ci passano Zigbee2MQTT e i dispositivi che parlano MQTT.",
@@ -200,6 +204,7 @@ T = {
         "f_cloud": "Comandi e stati di {n} dispositivi passano dal cloud {name}.", "f_cloud1": "Comandi e stati del dispositivo passano dal cloud {name}.",
         "f_cloud_sens": "Passano dal cloud anche dispositivi di sicurezza ({items}).",
         "f_local": "Per alcuni modelli c'è un'alternativa locale: {alt}.",
+        "f_local_cam": "Per le videocamere {alt} dà solo istantanee e movimento, non il video dal vivo.",
         "f_voice": "{name} riceve {n} entità esposte tramite Nabu Casa.",
         "f_voice_sens": "Tra queste ci sono comandi sensibili: {items}.",
         "f_remote": "Accesso remoto attivo: l'app da fuori passa dal tunnel cifrato di Nabu Casa.",
@@ -207,6 +212,8 @@ T = {
         "f_push": "Titolo e testo delle notifiche passano dai server push di Apple o Google.",
         "f_backup": "Backup automatici inviati a {name}, cifrati.",
         "f_analytics": "Statistiche anonime inviate a Home Assistant: {items}.",
+        "app_info": "{name}, un'app del Supervisor: gira sulla stessa macchina di Home Assistant.",
+        "app_tailscale": "Tailscale, un'app del Supervisor: collega la macchina alla tua rete privata. Il traffico passa dal servizio Tailscale.",
         "f_addon": "L'add-on {name} apre un canale verso l'esterno.",
         "f_url": "È impostato un indirizzo esterno ({url}) che non è di Nabu Casa: controlla le porte aperte sul router.",
         "f_object": "Servizio esterno aggiunto a mano.",
@@ -227,7 +234,8 @@ T = {
         "host": "Server", "mqtt": "MQTT", "mqtt_sub": "broker", "z2m": "Z2M", "z2m_sub": "Zigbee2MQTT",
         "coord": "Coordinator", "coord_sub": "Zigbee", "zw_coord": "Controller", "zw_sub": "Z-Wave",
         "matter": "Matter", "matter_sub": "server",
-        "phones": "Phones", "phones_sub": "{n} apps", "away": "Phone", "away_sub": "away",
+        "phones": "Phones", "phones_mixed": "Companion apps",
+        "pkind": {"phone": "phone", "tablet": "tablet", "watch": "watch", "computer": "computer"}, "phones_sub": "{n} apps", "away": "Phone", "away_sub": "away",
         "nabu": "Nabu Casa", "nabu_sub": "remote access", "push": "Push service", "push_apns": "APNs",
         "push_fcm": "FCM", "push_both": "APNs / FCM", "cloud_sub": "cloud",
         "devices": "{n} devices", "device": "1 device",
@@ -240,7 +248,7 @@ T = {
         "cloud_info": "The cloud used by the {name} integration: commands and states go through it.",
         "nabu_info": "Encrypted tunnel opened by Home Assistant to Nabu Casa, used by the app away from home and by voice assistants.",
         "push_info": "The service that delivers Home Assistant app notifications to phones.",
-        "phones_info": "Phones and tablets with the Home Assistant app: {names}.",
+        "phones_info": "Devices with the Home Assistant app: {names}.",
         "away_info": "Your phone on mobile data, with the Home Assistant app.",
         "ha_info": "The hub: integrations, automations and the interface.",
         "mqtt_info": "MQTT broker for Zigbee2MQTT and devices that speak MQTT.",
@@ -337,6 +345,7 @@ T = {
         "f_cloud": "Commands and states of {n} devices go through the {name} cloud.", "f_cloud1": "Commands and state of the device go through the {name} cloud.",
         "f_cloud_sens": "Security devices go through the cloud too ({items}).",
         "f_local": "Some models have a local alternative: {alt}.",
+        "f_local_cam": "For cameras {alt} only gives snapshots and motion, not the live video.",
         "f_voice": "{name} receives {n} exposed entities through Nabu Casa.",
         "f_voice_sens": "They include sensitive controls: {items}.",
         "f_remote": "Remote access is on: the app away from home goes through the encrypted Nabu Casa tunnel.",
@@ -344,6 +353,8 @@ T = {
         "f_push": "Notification titles and text go through Apple's or Google's push servers.",
         "f_backup": "Automatic backups sent to {name}, encrypted.",
         "f_analytics": "Anonymous statistics sent to Home Assistant: {items}.",
+        "app_info": "{name}, a Supervisor app: it runs on the same machine as Home Assistant.",
+        "app_tailscale": "Tailscale, a Supervisor app: it joins the machine to your private network. Traffic goes through the Tailscale service.",
         "f_addon": "The {name} add-on opens a channel to the outside.",
         "f_url": "An external address is set ({url}) that is not Nabu Casa: check for open ports on the router.",
         "f_object": "External service added by hand.",
@@ -393,6 +404,36 @@ def _scrub(value: Any) -> Any:
     if isinstance(value, dict):
         return {k: _scrub(v) for k, v in value.items()}
     return value
+
+
+PERSONAL_KINDS = ("phone", "tablet", "watch", "computer")
+_WATCH = re.compile(r"watch|wearable", re.I)
+_TABLET = re.compile(r"ipad|tablet|\bsm-[tx]\d|pad\b", re.I)
+_COMPUTER = re.compile(r"\bmac\b|macbook|imac|mac\d|[-_ ]mac[-_ ]|laptop|notebook|\bpc\b|desktop|windows|linux|computer", re.I)
+
+
+def _personal_kind(d: dict) -> str:
+    """Phone, tablet, watch or computer, from the model and the name the app reports."""
+    model, name = d.get("model") or "", d.get("name") or ""
+    for text in (model, name):
+        if _WATCH.search(text):
+            return "watch"
+    for text in (model, name):
+        if _TABLET.search(text):
+            return "tablet"
+    for text in (model, name):
+        if _COMPUTER.search(text):
+            return "computer"
+    return "phone"
+
+
+def _dedupe_personal(devices: list[dict]) -> list[dict]:
+    """One entry per real device: the app registers the same watch or phone more than once."""
+    seen: dict[tuple[str, str], dict] = {}
+    for d in devices:
+        key = (_personal_kind(d), re.sub(r"\s+", " ", (d.get("name") or d.get("model") or d["id"]).strip().lower()))
+        seen.setdefault(key, d)
+    return list(seen.values())
 
 
 def _short(text: str, n: int = 16) -> str:
@@ -463,7 +504,9 @@ class Graph:
 
 def build(snap: dict, opts: dict) -> dict:
     """Return the card configuration for a snapshot and the user's options."""
-    lang = opts.get("language") or snap.get("language") or "en"
+    lang = opts.get("language")
+    if lang not in ("it", "en"):  # unset or "auto": follow the language Home Assistant gave us
+        lang = snap.get("language") or "en"
     lang = "it" if str(lang).startswith("it") else "en"
     t = T[lang]
     g = Graph()
@@ -494,12 +537,18 @@ def build(snap: dict, opts: dict) -> dict:
     # router first among net nodes: the card lays the first net node out as the router
     objects.sort(key=lambda o: 0 if o.get("kind") == "router" else 1)
     router_id = next(o["id"] for o in objects if o.get("kind") == "router")
-    for o in objects:
+    obj_box: dict[str, str] = {"home_assistant": "ha_host"}
+    # replicas (a copy of a service on another machine) go inside the box of the machine they run on, so they come last
+    for o in sorted(objects, key=lambda o: o.get("kind") == "replica"):
         zone = OBJECT_KINDS.get(o.get("kind", "other"), "device")
         extra = {}
-        if zone == "server":
+        if o.get("kind") == "replica" and obj_box.get(o.get("connected_to") or ""):
+            extra["box"] = obj_box[o["connected_to"]]
+            obj_box[o["id"]] = extra["box"]
+        elif zone == "server":
             boxes.append({"id": f"box_{o['id']}", "label": o.get("name")})
             extra["box"] = f"box_{o['id']}"
+            obj_box[o["id"]] = extra["box"]
         g.node(o["id"], name=_short(o.get("name") or o["id"], 18), sub=_short(o.get("address") or "", 16),
                zone=zone, info=o.get("info") or "", **extra)
     g.node("ha", name=t["ha"], sub=_short(snap.get("ha_address") or "", 16), zone="server", box="ha_host", info=t["ha_info"])
@@ -514,6 +563,8 @@ def build(snap: dict, opts: dict) -> dict:
         if target and target in g.nodes and target != o["id"]:
             zone = g.nodes[o["id"]]["zone"]
             medium = o.get("medium") or ("internet" if zone == "cloud" else "cable")
+            if o.get("kind") == "replica" and o.get("id") in obj_box and obj_box.get(target) == obj_box[o["id"]]:
+                medium = "internal"
             g.edge(o["id"], target, medium)
 
     # auto-detected network gear and NAS
@@ -580,6 +631,10 @@ def build(snap: dict, opts: dict) -> dict:
         for e in ents_by_dev.get(d["id"], []):
             grp["domains"][e["entity_id"].split(".")[0]] += 1
 
+    phones = _dedupe_personal(phones)
+    for p in phones:
+        p["kind"] = _personal_kind(p)
+
     # entities without a device created by MQTT (e.g. relays configured in YAML)
     mqtt_loose = [e for e in entities if e.get("platform") == "mqtt" and not e.get("device_id")
                   and not e.get("disabled") and e["entity_id"].split(".")[0] in CONTROL_PRIORITY]
@@ -631,6 +686,21 @@ def build(snap: dict, opts: dict) -> dict:
         g.node("zw", name=t["zw_coord"], sub=t["zw_sub"], zone="server", box="ha_host", info=t["zw_info"])
         g.edge("ha", "zw", "internal")
         zig_hub["zwave"] = "zw"
+    apps = [a for a in snap.get("apps") or [] if a.get("started", True)]
+    for a in apps:
+        if a["name"] == "Mosquitto":
+            if "mqtt" in g.nodes:
+                g.nodes["mqtt"]["sub"] = "Mosquitto"
+            continue
+        if a["name"] == "Tailscale":
+            info = t["app_tailscale"]
+        else:
+            info = t["app_info"].format(name=a["name"])
+        nid = "app_" + _slug(a["name"])
+        g.node(nid, name=_short(a["name"], 12), sub=t["addon_sub"], zone="server", box="ha_host", info=info)
+        g.edge("ha", nid, "internal")
+        if a["name"] == "Node-RED" and "mqtt" in g.nodes:
+            g.edge("mqtt", nid, "internal")
     if "matter" in groups:
         g.node("matter_srv", name=t["matter"], sub=t["matter_sub"], zone="server", box="ha_host", info=t["matter_info"])
         g.edge("ha", "matter_srv", "internal")
@@ -687,9 +757,10 @@ def build(snap: dict, opts: dict) -> dict:
         g.edge(groups["alexa_media"]["cloud"], "nabu", "internet")
 
     if phones:
-        pn = [p.get("name") for p in phones]
-        g.node("phones", name=t["phones"], sub=f"×{len(phones)}", zone="device",
-               info=t["phones_info"].format(names=", ".join(n for n in pn if n)))
+        pn = [f"{p['name']} ({t['pkind'][p['kind']]})" for p in phones if p.get("name")]
+        mixed = any(p["kind"] != "phone" for p in phones)
+        g.node("phones", name=t["phones_mixed"] if mixed else t["phones"], sub=f"×{len(phones)}", zone="device",
+               info=t["phones_info"].format(names=", ".join(pn)))
         g.edge(wifi, "phones", "wifi")
 
     # ---------------- helpers for scenarios ----------------
@@ -860,8 +931,7 @@ def build(snap: dict, opts: dict) -> dict:
 
     # notification
     if phones and gesture_count < max_g + 2:
-        main = next((p for p in phones if "phone" in ((p.get("model") or "") + (p.get("name") or "")).lower()
-                     and "watch" not in (p.get("model") or "").lower()), phones[0])
+        main = next((p for p in phones if p["kind"] == "phone"), phones[0])
         notify = "notify.mobile_app_" + _slug(main.get("name") or "phone")
         steps = [
             {"title": t["n_s1"], "path": g.via("ha", "push"), "out": True, "text": t["n_t1"],
@@ -1044,7 +1114,8 @@ def build(snap: dict, opts: dict) -> dict:
                  [t["kinds"][k] for k in kinds],
                  [(t["f_cloud"] if n != 1 else t["f_cloud1"]).format(n=n, name=iname(grp["domain"])),
                   t["f_cloud_sens"].format(items=", ".join(sens[:4])) if sens else "",
-                  t["f_local"].format(alt=alt) if alt else ""], alt)
+                  t["f_local"].format(alt=alt) if alt else "",
+                  t["f_local_cam"].format(alt=alt) if alt in NO_LIVE_VIDEO and "video" in kinds else ""], alt)
 
     cl = ext.get("cloud") or {}
     exposed = ext.get("exposed") or {}

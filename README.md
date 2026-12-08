@@ -52,9 +52,13 @@ Everything else is read from Home Assistant.
 
 Open the integration and press **Configure**:
 
-- **Add an object**: access points, switches, a NAS, a server, a cloud service or any other device. Pick its type (it decides where it sits on the map), what it is connected to and how (cable, Wi-Fi, radio, internet).
+- **Add an object**: access points, switches, a NAS, a server, a cloud service (GitHub, Tailscale…), an external DNS (DoT/DoH), a replica of a service on another machine (AdGuard on the NAS) or any other device. Pick its type (it decides where it sits on the map), what it is connected to and how (cable, Wi-Fi, radio, internet).
+- **Home Assistant behind a switch**: add the switch between the router and Home Assistant in one step.
 - **Edit** or **remove** objects.
-- **Map settings**: language, links, hidden integrations, which automations to show.
+- **Map settings**: language (Automatic follows Home Assistant), links, the name of the machine box, hidden integrations, which automations to show. When the Supervisor reports a KVM guest, the machine box is suggested as "Proxmox · VM HAOS".
+- **Export or import settings**: copy your configuration as text, or paste it back after a reinstall. The setup can import it too.
+
+AdGuard Home, Node-RED, Tailscale and Mosquitto are recognised from the list of Supervisor apps and drawn inside the Home Assistant box (Mosquitto labels the MQTT broker).
 
 ## The card
 

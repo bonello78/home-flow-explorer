@@ -1,5 +1,26 @@
 # Changelog
 
+## 2.2.0
+
+This release also carries the fixes below, numbered 2.1.5 because they were ready first.
+
+New:
+
+- Home Assistant behind a switch: a new entry in Configure adds the switch between the router and Home Assistant, so Home Assistant is no longer drawn straight on the router.
+- The machine box can be renamed in the settings. When the Supervisor reports a KVM guest the suggested name is "Proxmox · VM HAOS".
+- AdGuard Home, Node-RED, Tailscale and Mosquitto are recognised from the Supervisor apps and drawn inside the Home Assistant box. Mosquitto labels the MQTT broker instead of adding a second node.
+- New object types: external DNS (DoT/DoH) and a replica of a service on another machine, such as AdGuard on the NAS. The generic cloud service type now says it fits GitHub, Tailscale and the like.
+- Export and import of the settings, from Configure and from the setup, so a reinstall no longer loses the manual configuration.
+
+Fixes (2.1.5), from a test on a real installation:
+
+- Text language: new installs start on "Automatic". The map follows the language of the person looking at it, and Home Assistant's own language when there is no viewer (export, sensors). Pick Italiano or English in Options to force one. Existing installs keep the language they have saved.
+- The two sensors always get the entity ids `sensor.home_flow_explorer_external_flows` and `binary_sensor.home_flow_explorer_flows_worth_checking`. When the service device sat in an area, Home Assistant had added the area name in front (for example `staff_`). Entities that already exist keep their id.
+- The backup flow id no longer contains the backup account. It used to be built from the agent name, which can be an email address (Google Drive), so the address ended up in the map and in the export. It is now a short hash, and any email address left in the output is replaced.
+- The phones node removes duplicates (the same watch registered twice) and tells phones, tablets, watches and computers apart.
+- Netatmo and other cloud cameras: the HomeKit Device alternative is now described as snapshots and motion only, without live video.
+- The manifest declares its category (`computers_network.monitoring`), which clears the HACS validation warning.
+
 ## 2.1.4
 
 - "What leaves the house" no longer counts alarm clocks, timers and reminders as security devices. Alexa Media Player's "Ascending alarm" switches were making the Echo flows show up as security flows and turning on "Flows worth checking". Real alarm panels, locks, cameras, garage doors and gates are still flagged.

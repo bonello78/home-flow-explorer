@@ -219,3 +219,77 @@ async def test_alarm_clocks_are_not_security(hass):
         ("switch.garage_timer", "Garage door timer"),
     ):
         assert flagged(eid, name), eid
+
+
+async def test_entity_ids_ignore_the_device_area(hass):
+    """A device placed in an area must not add the area name to the sensors' entity ids."""
+    from homeassistant.helpers import area_registry as ar
+
+    assert await async_setup_component(hass, "http", {})
+    entry = MockConfigEntry(domain=DOMAIN, title="Home Flow Explorer", options={
+        "language": "auto", "objects": [{"id": "router", "name": "Router", "kind": "router"}],
+        "ha_link": "router", "wifi": "router"})
+    entry.add_to_hass(hass)
+    area = ar.async_get(hass).async_create("Staff")
+    dr.async_get(hass).async_get_or_create(config_entry_id=entry.entry_id, identifiers={(DOMAIN, entry.entry_id)},
+                                           name="Home Flow Explorer", entry_type=dr.DeviceEntryType.SERVICE)
+    dev = dr.async_get(hass).async_get_device(identifiers={(DOMAIN, entry.entry_id)})
+    dr.async_get(hass).async_update_device(dev.id, area_id=area.id)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    ids = {e.entity_id for e in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)}
+    assert ids == {"sensor.home_flow_explorer_external_flows", "binary_sensor.home_flow_explorer_flows_worth_checking"}
+
+
+async def test_language_follows_the_viewer_when_automatic(hass, hass_ws_client):
+    assert await async_setup_component(hass, "http", {})
+    entry = await _setup(hass)
+    assert entry.options["language"] == "auto"
+    client = await hass_ws_client(hass)
+    await client.send_json({"id": 1, "type": f"{DOMAIN}/graph", "language": "it-IT"})
+    assert (await client.receive_json())["result"]["language"] == "it"
+    await client.send_json({"id": 2, "type": f"{DOMAIN}/graph"})
+    assert (await client.receive_json())["result"]["language"] == "en"  # core language of the test instance
+    hass.config_entries.async_update_entry(entry, options={**entry.options, "language": "en"})
+    await hass.async_block_till_done()
+    await client.send_json({"id": 3, "type": f"{DOMAIN}/graph", "language": "it"})
+    assert (await client.receive_json())["result"]["language"] == "en"  # an explicit choice wins
+
+
+async def test_ha_switch_and_transfer(hass):
+    entry = await _setup(hass)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "ha_switch"})
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"name": "Core switch", "connected_to": "router"})
+    assert result["type"] == data_entry_flow.FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    # _setup already put HA behind a switch: it is renamed, not duplicated
+    assert entry.options["ha_link"] == "switch"
+    assert [o["name"] for o in entry.options["objects"] if o["kind"] == "switch"] == ["Core switch"]
+
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "transfer"})
+    exported = result["data_schema"]({})["settings"]
+    assert '"objects"' in exported and "Core switch" in exported
+    bad = await hass.config_entries.options.async_configure(result["flow_id"], {"settings": "nope"})
+    assert bad["errors"] == {"settings": "invalid_settings"}
+    ok = await hass.config_entries.options.async_configure(bad["flow_id"], {"settings": exported.replace("Core switch", "Main switch")})
+    assert ok["type"] == data_entry_flow.FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    assert any(o["name"] == "Main switch" for o in entry.options["objects"])
+
+
+async def test_setup_can_import_settings(hass):
+    await _populate(hass)
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {
+        "router_name": "Router", "router_address": "", "ha_link": "router", "switch_name": "",
+        "wifi": "router", "ap_name": "", "host_label": ""})
+    bad = await hass.config_entries.flow.async_configure(result["flow_id"], {
+        "excluded_integrations": [], "max_gestures": 5, "max_automations": 6, "automations": [], "import_settings": "x"})
+    assert bad["errors"] == {"import_settings": "invalid_settings"}
+    done = await hass.config_entries.flow.async_configure(bad["flow_id"], {
+        "excluded_integrations": [], "max_gestures": 5, "max_automations": 6, "automations": [],
+        "import_settings": '{"host_label": "Proxmox", "language": "it"}'})
+    assert done["type"] == data_entry_flow.FlowResultType.CREATE_ENTRY
+    assert done["options"]["host_label"] == "Proxmox" and done["options"]["language"] == "it"

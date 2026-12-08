@@ -42,6 +42,9 @@ class ExternalFlows(CoordinatorEntity, SensorEntity):
     def __init__(self, entry: ConfigEntry) -> None:
         super().__init__(entry.runtime_data)
         self._attr_unique_id = f"{entry.entry_id}_external_flows"
+        # Fixed on purpose: otherwise Home Assistant prefixes the area the device sits in (staff_home_flow_explorer_...).
+        # Entities that are already registered keep the id they have.
+        self.entity_id = "sensor.home_flow_explorer_external_flows"
         self._attr_device_info = device_info(entry)
 
     @property

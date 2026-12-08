@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from typing import Any
 
@@ -18,6 +19,7 @@ from homeassistant.helpers.selector import (
     SelectSelectorConfig,
     SelectSelectorMode,
     TextSelector,
+    TextSelectorConfig,
 )
 
 from .collect import async_choices
@@ -36,6 +38,7 @@ from .const import (
     DOMAIN,
     MEDIA,
     OBJECT_KINDS,
+    TRANSFER_KEYS,
 )
 
 LABELS = {
@@ -43,25 +46,58 @@ LABELS = {
         "direct": "Cavo diretto al router", "via_switch": "Tramite uno switch",
         "wifi_router": "Wi-Fi del router", "wifi_new": "Un access point da aggiungere", "found": "rilevato",
         "kind": {"router": "Router", "access_point": "Access point", "switch": "Switch", "nas": "NAS",
-                 "server": "Server", "cloud": "Servizio cloud", "device": "Dispositivo", "other": "Altro"},
+                 "server": "Server", "cloud": "Servizio cloud (GitHub, Tailscale…)", "dns": "DNS esterno (DoT / DoH)",
+                 "replica": "Replica di un servizio su un'altra macchina", "device": "Dispositivo", "other": "Altro"},
         "medium": {"cable": "Cavo", "wifi": "Wi-Fi", "zigbee": "Zigbee / radio", "internet": "Internet",
                    "internal": "Dentro la stessa macchina"},
-        "ha": "Home Assistant", "it": "Italiano", "en": "English",
+        "ha": "Home Assistant", "it": "Italiano", "en": "English", "auto": "Automatica (segue Home Assistant)",
     },
     "en": {
         "direct": "Cable straight to the router", "via_switch": "Through a switch",
         "wifi_router": "The router's Wi-Fi", "wifi_new": "An access point to add", "found": "found",
         "kind": {"router": "Router", "access_point": "Access point", "switch": "Switch", "nas": "NAS",
-                 "server": "Server", "cloud": "Cloud service", "device": "Device", "other": "Other"},
+                 "server": "Server", "cloud": "Cloud service (GitHub, Tailscale…)", "dns": "External DNS (DoT / DoH)",
+                 "replica": "Replica of a service on another machine", "device": "Device", "other": "Other"},
         "medium": {"cable": "Cable", "wifi": "Wi-Fi", "zigbee": "Zigbee / radio", "internet": "Internet",
                    "internal": "Inside the same machine"},
-        "ha": "Home Assistant", "it": "Italiano", "en": "English",
+        "ha": "Home Assistant", "it": "Italiano", "en": "English", "auto": "Automatic (follows Home Assistant)",
     },
 }
 
 
 def _lang(hass) -> str:
     return "it" if str(hass.config.language or "").startswith("it") else "en"
+
+
+def parse_settings(text: str) -> dict[str, Any] | None:
+    """Settings pasted from an export: a JSON object limited to the known keys, with the objects checked."""
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return None
+    if not isinstance(data, dict):
+        return None
+    out = {k: data[k] for k in TRANSFER_KEYS if k in data}
+    objs = out.get(CONF_OBJECTS, [])
+    if not isinstance(objs, list):
+        return None
+    clean = []
+    for o in objs:
+        if not isinstance(o, dict) or not isinstance(o.get("id"), str) or not isinstance(o.get("name"), str):
+            return None
+        if o.get("kind") not in OBJECT_KINDS:
+            return None
+        clean.append({k: v for k, v in o.items() if k in ("id", "name", "kind", "connected_to", "medium", "address", "info")
+                      and isinstance(v, str)})
+    if CONF_OBJECTS in out:
+        out[CONF_OBJECTS] = clean
+    for k in (CONF_EXCLUDED, CONF_AUTOMATIONS):
+        if k in out and not (isinstance(out[k], list) and all(isinstance(x, str) for x in out[k])):
+            return None
+    for k in (CONF_MAX_GESTURES, CONF_MAX_AUTOMATIONS):
+        if k in out and not isinstance(out[k], int):
+            return None
+    return out
 
 
 def _slug(text: str, taken: set[str]) -> str:
@@ -125,7 +161,7 @@ class HomeFlowExplorerConfigFlow(ConfigFlow, domain=DOMAIN):
                                     "connected_to": "router", "medium": "cable"})
                     wifi = "ap"
                 self._opts = {
-                    CONF_LANGUAGE: _lang(self.hass),
+                    CONF_LANGUAGE: "auto",
                     CONF_OBJECTS: objects,
                     CONF_HA_LINK: ha_link,
                     CONF_WIFI: wifi,
@@ -144,11 +180,12 @@ class HomeFlowExplorerConfigFlow(ConfigFlow, domain=DOMAIN):
             vol.Optional("switch_name", default=""): TextSelector(),
             vol.Required("wifi", default=default_wifi): _select(wifi_opts),
             vol.Optional("ap_name", default=""): TextSelector(),
-            vol.Optional("host_label", default=self._choices.get("host_label") or ""): TextSelector(),
+            vol.Optional("host_label", default=self._choices.get("host_suggestion") or self._choices.get("host_label") or ""): TextSelector(),
         })
         return self.async_show_form(step_id="user", data_schema=schema, errors=errors)
 
     async def async_step_scope(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        errors: dict[str, str] = {}
         if user_input is not None:
             self._opts.update({
                 CONF_EXCLUDED: user_input.get(CONF_EXCLUDED, []),
@@ -156,14 +193,23 @@ class HomeFlowExplorerConfigFlow(ConfigFlow, domain=DOMAIN):
                 CONF_MAX_AUTOMATIONS: int(user_input.get(CONF_MAX_AUTOMATIONS, DEFAULT_MAX_AUTOMATIONS)),
                 CONF_AUTOMATIONS: user_input.get(CONF_AUTOMATIONS, []),
             })
-            return self.async_create_entry(title="Home Flow Explorer", data={}, options=self._opts)
+            text = (user_input.get("import_settings") or "").strip()
+            if text:
+                imported = parse_settings(text)
+                if imported is None:
+                    errors["import_settings"] = "invalid_settings"
+                else:
+                    self._opts = {**self._opts, **imported}
+            if not errors:
+                return self.async_create_entry(title="Home Flow Explorer", data={}, options=self._opts)
         schema = vol.Schema({
             vol.Optional(CONF_EXCLUDED, default=[]): _select(self._choices["integrations"], multiple=True),
             vol.Required(CONF_MAX_GESTURES, default=DEFAULT_MAX_GESTURES): _number(0, 10),
             vol.Required(CONF_MAX_AUTOMATIONS, default=DEFAULT_MAX_AUTOMATIONS): _number(0, 20),
             vol.Optional(CONF_AUTOMATIONS, default=[]): _select(self._choices["automations"], multiple=True),
+            vol.Optional("import_settings", default=""): TextSelector(TextSelectorConfig(multiline=True)),
         })
-        return self.async_show_form(step_id="scope", data_schema=schema)
+        return self.async_show_form(step_id="scope", data_schema=schema, errors=errors)
 
 
 class HomeFlowExplorerOptionsFlow(OptionsFlow):
@@ -185,7 +231,7 @@ class HomeFlowExplorerOptionsFlow(OptionsFlow):
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         self._load()
-        return self.async_show_menu(step_id="init", menu_options=["add_object", "edit_object", "remove_object", "settings"])
+        return self.async_show_menu(step_id="init", menu_options=["add_object", "ha_switch", "edit_object", "remove_object", "settings", "transfer"])
 
     def _object_schema(self, obj: dict | None = None) -> vol.Schema:
         obj = obj or {}
@@ -211,6 +257,44 @@ class HomeFlowExplorerOptionsFlow(OptionsFlow):
             self._opts[CONF_OBJECTS].append(obj)
             return self.async_create_entry(data=self._opts)
         return self.async_show_form(step_id="add_object", data_schema=self._object_schema())
+
+    async def async_step_ha_switch(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Home Assistant sits behind a switch: add it (or update it) and point Home Assistant at it."""
+        self._load()
+        objs = self._opts[CONF_OBJECTS]
+        current = next((o for o in objs if o["id"] == self._opts.get(CONF_HA_LINK) and o.get("kind") == "switch"), None)
+        uplinks = [(o["id"], o["name"]) for o in objs if o.get("kind") in ("router", "switch", "access_point")
+                   and (current is None or o["id"] != current["id"])]
+        if user_input is not None:
+            name = user_input["name"].strip()
+            if current is None:
+                current = {"id": _slug(name, {o["id"] for o in objs}), "kind": "switch", "medium": "cable"}
+                objs.append(current)
+            current.update({"name": name, "connected_to": user_input["connected_to"]})
+            self._opts[CONF_HA_LINK] = current["id"]
+            return self.async_create_entry(data=self._opts)
+        default_up = (current or {}).get("connected_to") or next((o["id"] for o in objs if o.get("kind") == "router"), "router")
+        schema = vol.Schema({
+            vol.Required("name", default=(current or {}).get("name", "")): TextSelector(),
+            vol.Required("connected_to", default=default_up): _select(uplinks or [("router", "Router")]),
+        })
+        return self.async_show_form(step_id="ha_switch", data_schema=schema)
+
+    async def async_step_transfer(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Export: copy the text. Import: replace it with settings exported earlier and save."""
+        self._load()
+        errors: dict[str, str] = {}
+        current = json.dumps({k: self._opts[k] for k in TRANSFER_KEYS if k in self._opts}, indent=2, ensure_ascii=False)
+        if user_input is not None:
+            imported = parse_settings(user_input["settings"])
+            if imported is None:
+                errors["settings"] = "invalid_settings"
+                current = user_input["settings"]
+            else:
+                self._opts.update(imported)
+                return self.async_create_entry(data=self._opts)
+        schema = vol.Schema({vol.Required("settings", default=current): TextSelector(TextSelectorConfig(multiline=True))})
+        return self.async_show_form(step_id="transfer", data_schema=schema, errors=errors)
 
     async def async_step_edit_object(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         self._load()
@@ -274,10 +358,10 @@ class HomeFlowExplorerOptionsFlow(OptionsFlow):
         if cur_wifi not in {v for v, _ in wifi}:
             cur_wifi = wifi[0][0] if wifi else "router"
         schema = vol.Schema({
-            vol.Required(CONF_LANGUAGE, default=self._opts.get(CONF_LANGUAGE, _lang(self.hass))): _select([("it", lab["it"]), ("en", lab["en"])], dropdown=False),
+            vol.Required(CONF_LANGUAGE, default=self._opts.get(CONF_LANGUAGE) or "auto"): _select([("auto", lab["auto"]), ("it", lab["it"]), ("en", lab["en"])], dropdown=False),
             vol.Required(CONF_HA_LINK, default=self._opts.get(CONF_HA_LINK, "router")): _select(links or [("router", "Router")]),
             vol.Required(CONF_WIFI, default=cur_wifi): _select(wifi or [("router", "Router")]),
-            vol.Optional(CONF_HOST_LABEL, default=self._opts.get(CONF_HOST_LABEL, "")): TextSelector(),
+            vol.Optional(CONF_HOST_LABEL, default=self._opts.get(CONF_HOST_LABEL) or self._choices.get("host_suggestion") or ""): TextSelector(),
             vol.Optional(CONF_EXCLUDED, default=[x for x in self._opts.get(CONF_EXCLUDED, []) if x in known_int]): _select(self._choices["integrations"], multiple=True),
             vol.Required(CONF_MAX_GESTURES, default=self._opts.get(CONF_MAX_GESTURES, DEFAULT_MAX_GESTURES)): _number(0, 10),
             vol.Required(CONF_MAX_AUTOMATIONS, default=self._opts.get(CONF_MAX_AUTOMATIONS, DEFAULT_MAX_AUTOMATIONS)): _number(0, 20),

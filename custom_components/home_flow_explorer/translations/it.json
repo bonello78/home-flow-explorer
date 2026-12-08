@@ -27,16 +27,19 @@
           "excluded_integrations": "Integrazioni da non mostrare",
           "max_gestures": "Quanti gesti quotidiani generare",
           "max_automations": "Quante automazioni mostrare",
-          "automations": "Automazioni da mostrare (facoltativo)"
+          "automations": "Automazioni da mostrare (facoltativo)",
+          "import_settings": "Importa impostazioni (facoltativo)"
         },
         "data_description": {
           "excluded_integrations": "Per esempio integrazioni di prova o dispositivi che non vuoi sulla mappa.",
-          "automations": "Se lasci vuoto, scelgo io quelle che usano più dispositivi."
+          "automations": "Se lasci vuoto, scelgo io quelle che usano più dispositivi.",
+          "import_settings": "Incolla le impostazioni esportate in precedenza per ripristinarle, per esempio dopo una reinstallazione."
         }
       }
     },
     "error": {
-      "required": "Questo campo serve per la scelta che hai fatto"
+      "required": "Questo campo serve per la scelta che hai fatto",
+      "invalid_settings": "Non riesco a leggere queste impostazioni. Incolla il testo esattamente come è stato esportato."
     },
     "abort": {
       "already_configured": "Home Flow Explorer è già configurato. Per cambiarlo usa Configura."
@@ -51,7 +54,9 @@
           "add_object": "Aggiungi un oggetto (router, access point, NAS, cloud…)",
           "edit_object": "Modifica un oggetto",
           "remove_object": "Rimuovi oggetti",
-          "settings": "Impostazioni della mappa"
+          "settings": "Impostazioni della mappa",
+          "ha_switch": "Home Assistant dietro uno switch",
+          "transfer": "Esporta o importa le impostazioni"
         }
       },
       "add_object": {
@@ -116,10 +121,28 @@
           "excluded_integrations": "Per esempio integrazioni di prova o dispositivi che non vuoi sulla mappa.",
           "automations": "Se lasci vuoto, scelgo io quelle che usano più dispositivi."
         }
+      },
+      "ha_switch": {
+        "title": "Home Assistant dietro uno switch",
+        "description": "Aggiungi lo switch tra il router e Home Assistant. Home Assistant sarà mostrato collegato allo switch.",
+        "data": {
+          "name": "Nome dello switch",
+          "connected_to": "Lo switch è collegato a"
+        }
+      },
+      "transfer": {
+        "title": "Esporta o importa le impostazioni",
+        "description": "Questa è la configurazione della mappa. Copiala per tenerne un backup. Per ripristinarla, per esempio dopo una reinstallazione, incolla qui il testo salvato e conferma.",
+        "data": {
+          "settings": "Impostazioni"
+        }
       }
     },
     "abort": {
       "nothing_to_remove": "Non ci sono oggetti da rimuovere."
+    },
+    "error": {
+      "invalid_settings": "Non riesco a leggere queste impostazioni. Incolla il testo esattamente come è stato esportato."
     }
   },
   "services": {

@@ -31,6 +31,9 @@ class FlowsToCheck(CoordinatorEntity, BinarySensorEntity):
     def __init__(self, entry: ConfigEntry) -> None:
         super().__init__(entry.runtime_data)
         self._attr_unique_id = f"{entry.entry_id}_flows_to_check"
+        # Fixed on purpose: otherwise Home Assistant prefixes the area the device sits in (staff_home_flow_explorer_...).
+        # Entities that are already registered keep the id they have.
+        self.entity_id = "binary_sensor.home_flow_explorer_flows_worth_checking"
         self._attr_device_info = device_info(entry)
 
     @property
