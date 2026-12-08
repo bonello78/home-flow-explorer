@@ -1,4 +1,4 @@
-// home-flow-explorer v2.1.4 — https://github.com/bonello78/home-flow-explorer — MIT
+// home-flow-explorer v2.1.5 — https://github.com/bonello78/home-flow-explorer — MIT
 // Interactive map of how messages travel through a smart home (Lovelace card).
 // No data inside: nodes, edges and scenarios come from the card configuration.
 const HFE_CSS = `
@@ -156,7 +156,7 @@ class HomeFlowExplorer extends HTMLElement {
     if (this._loading || this._loaded || !this._h) return;
     this._loading = true;
     const it = String((this._raw && this._raw.language) || this._h.language || 'en').startsWith('it');
-    this._h.callWS({type: 'home_flow_explorer/graph'}).then(data => {
+    this._h.callWS({type: 'home_flow_explorer/graph', language: String(this._h.language || '')}).then(data => {
       this._loading = false; this._loaded = true;
       this._apply(HomeFlowExplorer.merge(data, this._raw || {}));
     }).catch(err => {

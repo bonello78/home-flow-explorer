@@ -8,6 +8,7 @@ into plain dicts, this module turns those dicts into the card configuration
 from __future__ import annotations
 
 from collections import Counter, deque
+import hashlib
 import re
 from typing import Any
 
@@ -77,6 +78,9 @@ LOCAL_ALTERNATIVES = {
     "yeelight_cloud": "Yeelight", "xiaomi_miio": "Xiaomi Miio (local token)", "broadlink": "Broadlink",
 }
 
+# Local alternatives that do not carry a camera's live video.
+NO_LIVE_VIDEO = {"HomeKit Device"}
+
 T = {
     "it": {
         "title": "Come viaggiano i messaggi in casa",
@@ -85,7 +89,8 @@ T = {
         "host": "Server", "mqtt": "MQTT", "mqtt_sub": "broker", "z2m": "Z2M", "z2m_sub": "Zigbee2MQTT",
         "coord": "Coordinatore", "coord_sub": "Zigbee", "zw_coord": "Controller", "zw_sub": "Z-Wave",
         "matter": "Matter", "matter_sub": "server",
-        "phones": "Telefoni", "phones_sub": "{n} app", "away": "Telefono", "away_sub": "fuori casa",
+        "phones": "Telefoni", "phones_mixed": "App companion",
+        "pkind": {"phone": "telefono", "tablet": "tablet", "watch": "orologio", "computer": "computer"}, "phones_sub": "{n} app", "away": "Telefono", "away_sub": "fuori casa",
         "nabu": "Nabu Casa", "nabu_sub": "accesso remoto", "push": "Notifiche push", "push_apns": "APNs",
         "push_fcm": "FCM", "push_both": "APNs / FCM", "cloud_sub": "cloud",
         "devices": "{n} dispositivi", "device": "1 dispositivo",
@@ -98,7 +103,7 @@ T = {
         "cloud_info": "Il cloud usato dall'integrazione {name}: i comandi e gli stati passano da qui.",
         "nabu_info": "Tunnel cifrato che Home Assistant apre verso Nabu Casa: lo usano l'app fuori casa e gli assistenti vocali.",
         "push_info": "Il servizio che consegna le notifiche dell'app di Home Assistant ai telefoni.",
-        "phones_info": "Telefoni e tablet con l'app di Home Assistant: {names}.",
+        "phones_info": "Dispositivi con l'app di Home Assistant: {names}.",
         "away_info": "Il telefono su rete mobile, con l'app di Home Assistant.",
         "ha_info": "Il centro di tutto: integrazioni, automazioni e interfaccia.",
         "mqtt_info": "Broker MQTT: ci passano Zigbee2MQTT e i dispositivi che parlano MQTT.",
@@ -199,6 +204,7 @@ T = {
         "f_cloud": "Comandi e stati di {n} dispositivi passano dal cloud {name}.", "f_cloud1": "Comandi e stati del dispositivo passano dal cloud {name}.",
         "f_cloud_sens": "Passano dal cloud anche dispositivi di sicurezza ({items}).",
         "f_local": "Per alcuni modelli c'è un'alternativa locale: {alt}.",
+        "f_local_cam": "Per le videocamere {alt} dà solo istantanee e movimento, non il video dal vivo.",
         "f_voice": "{name} riceve {n} entità esposte tramite Nabu Casa.",
         "f_voice_sens": "Tra queste ci sono comandi sensibili: {items}.",
         "f_remote": "Accesso remoto attivo: l'app da fuori passa dal tunnel cifrato di Nabu Casa.",
@@ -226,7 +232,8 @@ T = {
         "host": "Server", "mqtt": "MQTT", "mqtt_sub": "broker", "z2m": "Z2M", "z2m_sub": "Zigbee2MQTT",
         "coord": "Coordinator", "coord_sub": "Zigbee", "zw_coord": "Controller", "zw_sub": "Z-Wave",
         "matter": "Matter", "matter_sub": "server",
-        "phones": "Phones", "phones_sub": "{n} apps", "away": "Phone", "away_sub": "away",
+        "phones": "Phones", "phones_mixed": "Companion apps",
+        "pkind": {"phone": "phone", "tablet": "tablet", "watch": "watch", "computer": "computer"}, "phones_sub": "{n} apps", "away": "Phone", "away_sub": "away",
         "nabu": "Nabu Casa", "nabu_sub": "remote access", "push": "Push service", "push_apns": "APNs",
         "push_fcm": "FCM", "push_both": "APNs / FCM", "cloud_sub": "cloud",
         "devices": "{n} devices", "device": "1 device",
@@ -239,7 +246,7 @@ T = {
         "cloud_info": "The cloud used by the {name} integration: commands and states go through it.",
         "nabu_info": "Encrypted tunnel opened by Home Assistant to Nabu Casa, used by the app away from home and by voice assistants.",
         "push_info": "The service that delivers Home Assistant app notifications to phones.",
-        "phones_info": "Phones and tablets with the Home Assistant app: {names}.",
+        "phones_info": "Devices with the Home Assistant app: {names}.",
         "away_info": "Your phone on mobile data, with the Home Assistant app.",
         "ha_info": "The hub: integrations, automations and the interface.",
         "mqtt_info": "MQTT broker for Zigbee2MQTT and devices that speak MQTT.",
@@ -336,6 +343,7 @@ T = {
         "f_cloud": "Commands and states of {n} devices go through the {name} cloud.", "f_cloud1": "Commands and state of the device go through the {name} cloud.",
         "f_cloud_sens": "Security devices go through the cloud too ({items}).",
         "f_local": "Some models have a local alternative: {alt}.",
+        "f_local_cam": "For cameras {alt} only gives snapshots and motion, not the live video.",
         "f_voice": "{name} receives {n} exposed entities through Nabu Casa.",
         "f_voice_sens": "They include sensitive controls: {items}.",
         "f_remote": "Remote access is on: the app away from home goes through the encrypted Nabu Casa tunnel.",
@@ -373,6 +381,55 @@ TECH_NAMES = {"zigbee2mqtt": "Zigbee", "zha": "Zigbee", "deconz": "Zigbee", "zwa
 def _slug(text: str) -> str:
     s = re.sub(r"[^a-z0-9]+", "_", (text or "").lower()).strip("_")
     return s or "x"
+
+
+def _hash(text: str) -> str:
+    """Short stable digest, for ids that must not carry what they were made from (an email address, for example)."""
+    return hashlib.sha256((text or "").encode()).hexdigest()[:8]
+
+
+EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+")
+
+
+def _scrub(value: Any) -> Any:
+    """Replace any email address left in the output with a placeholder."""
+    if isinstance(value, str):
+        return EMAIL.sub("[email]", value)
+    if isinstance(value, list):
+        return [_scrub(v) for v in value]
+    if isinstance(value, dict):
+        return {k: _scrub(v) for k, v in value.items()}
+    return value
+
+
+PERSONAL_KINDS = ("phone", "tablet", "watch", "computer")
+_WATCH = re.compile(r"watch|wearable", re.I)
+_TABLET = re.compile(r"ipad|tablet|\bsm-[tx]\d|pad\b", re.I)
+_COMPUTER = re.compile(r"\bmac\b|macbook|imac|mac\d|[-_ ]mac[-_ ]|laptop|notebook|\bpc\b|desktop|windows|linux|computer", re.I)
+
+
+def _personal_kind(d: dict) -> str:
+    """Phone, tablet, watch or computer, from the model and the name the app reports."""
+    model, name = d.get("model") or "", d.get("name") or ""
+    for text in (model, name):
+        if _WATCH.search(text):
+            return "watch"
+    for text in (model, name):
+        if _TABLET.search(text):
+            return "tablet"
+    for text in (model, name):
+        if _COMPUTER.search(text):
+            return "computer"
+    return "phone"
+
+
+def _dedupe_personal(devices: list[dict]) -> list[dict]:
+    """One entry per real device: the app registers the same watch or phone more than once."""
+    seen: dict[tuple[str, str], dict] = {}
+    for d in devices:
+        key = (_personal_kind(d), re.sub(r"\s+", " ", (d.get("name") or d.get("model") or d["id"]).strip().lower()))
+        seen.setdefault(key, d)
+    return list(seen.values())
 
 
 def _short(text: str, n: int = 16) -> str:
@@ -443,7 +500,9 @@ class Graph:
 
 def build(snap: dict, opts: dict) -> dict:
     """Return the card configuration for a snapshot and the user's options."""
-    lang = opts.get("language") or snap.get("language") or "en"
+    lang = opts.get("language")
+    if lang not in ("it", "en"):  # unset or "auto": follow the language Home Assistant gave us
+        lang = snap.get("language") or "en"
     lang = "it" if str(lang).startswith("it") else "en"
     t = T[lang]
     g = Graph()
@@ -560,6 +619,10 @@ def build(snap: dict, opts: dict) -> dict:
         for e in ents_by_dev.get(d["id"], []):
             grp["domains"][e["entity_id"].split(".")[0]] += 1
 
+    phones = _dedupe_personal(phones)
+    for p in phones:
+        p["kind"] = _personal_kind(p)
+
     # entities without a device created by MQTT (e.g. relays configured in YAML)
     mqtt_loose = [e for e in entities if e.get("platform") == "mqtt" and not e.get("device_id")
                   and not e.get("disabled") and e["entity_id"].split(".")[0] in CONTROL_PRIORITY]
@@ -667,9 +730,10 @@ def build(snap: dict, opts: dict) -> dict:
         g.edge(groups["alexa_media"]["cloud"], "nabu", "internet")
 
     if phones:
-        pn = [p.get("name") for p in phones]
-        g.node("phones", name=t["phones"], sub=f"×{len(phones)}", zone="device",
-               info=t["phones_info"].format(names=", ".join(n for n in pn if n)))
+        pn = [f"{p['name']} ({t['pkind'][p['kind']]})" for p in phones if p.get("name")]
+        mixed = any(p["kind"] != "phone" for p in phones)
+        g.node("phones", name=t["phones_mixed"] if mixed else t["phones"], sub=f"×{len(phones)}", zone="device",
+               info=t["phones_info"].format(names=", ".join(pn)))
         g.edge(wifi, "phones", "wifi")
 
     # ---------------- helpers for scenarios ----------------
@@ -840,8 +904,7 @@ def build(snap: dict, opts: dict) -> dict:
 
     # notification
     if phones and gesture_count < max_g + 2:
-        main = next((p for p in phones if "phone" in ((p.get("model") or "") + (p.get("name") or "")).lower()
-                     and "watch" not in (p.get("model") or "").lower()), phones[0])
+        main = next((p for p in phones if p["kind"] == "phone"), phones[0])
         notify = "notify.mobile_app_" + _slug(main.get("name") or "phone")
         steps = [
             {"title": t["n_s1"], "path": g.via("ha", "push"), "out": True, "text": t["n_t1"],
@@ -1024,7 +1087,8 @@ def build(snap: dict, opts: dict) -> dict:
                  [t["kinds"][k] for k in kinds],
                  [(t["f_cloud"] if n != 1 else t["f_cloud1"]).format(n=n, name=iname(grp["domain"])),
                   t["f_cloud_sens"].format(items=", ".join(sens[:4])) if sens else "",
-                  t["f_local"].format(alt=alt) if alt else ""], alt)
+                  t["f_local"].format(alt=alt) if alt else "",
+                  t["f_local_cam"].format(alt=alt) if alt in NO_LIVE_VIDEO and "video" in kinds else ""], alt)
 
     cl = ext.get("cloud") or {}
     exposed = ext.get("exposed") or {}
@@ -1064,7 +1128,7 @@ def build(snap: dict, opts: dict) -> dict:
             g.node(nid, name=_short(name, 12), sub=t["backup_sub"], zone="cloud", info=t["f_backup"].format(name=name))
             g.edge(nid, router_id, "internet")
         backup_nodes.append((nid, name))
-        add_flow(f"f_backup_{_slug(agent)}", nid, f"{t['backup_sub'].capitalize()} · {name}", "info",
+        add_flow(f"f_backup_{_slug(dom)}_{_hash(agent)}", nid, f"{t['backup_sub'].capitalize()} · {name}", "info",
                  [t["kinds"]["config"]], [t["f_backup"].format(name=name)])
 
     an = ext.get("analytics") or {}
@@ -1158,7 +1222,7 @@ def build(snap: dict, opts: dict) -> dict:
     node_list.sort(key=lambda n: (zone_rank.get(n["zone"], 4), 0 if n["id"] == router_id else 1,
                                   server_order.index(n["id"]) if n["id"] in server_order else 99))
     used_boxes = {n.get("box") for n in node_list}
-    return {
+    return _scrub({
         "title": t["title"],
         "note": t["note"],
         "language": lang,
@@ -1167,7 +1231,7 @@ def build(snap: dict, opts: dict) -> dict:
         "edges": edges,
         "scenarios": scenarios,
         "security": security,
-    }
+    })
 
 
 def _analyze(cfg: dict) -> dict:

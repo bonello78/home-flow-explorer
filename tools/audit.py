@@ -22,8 +22,9 @@ ROOT = Path(__file__).resolve().parent.parent
 PKG = ROOT / "custom_components" / "home_flow_explorer"
 
 # Standard library modules the integration needs; anything else from outside
-# Home Assistant fails.
-STDLIB_OK = {"__future__", "collections", "datetime", "json", "logging", "pathlib", "re", "typing"}
+# Home Assistant fails. hashlib: graph.py turns identifiers that may hold an email
+# address (backup accounts) into a short digest before they reach the map.
+STDLIB_OK = {"__future__", "collections", "datetime", "hashlib", "json", "logging", "pathlib", "re", "typing"}
 FORBIDDEN_MODULES = {
     "subprocess", "socket", "ssl", "urllib", "http", "requests", "aiohttp", "httpx", "ftplib",
     "smtplib", "pickle", "marshal", "ctypes", "base64", "zlib", "codecs", "importlib", "shutil",

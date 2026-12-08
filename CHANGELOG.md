@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.1.5
+
+Fixes from a test on a real installation.
+
+- Text language: new installs start on "Automatic". The map follows the language of the person looking at it, and Home Assistant's own language when there is no viewer (export, sensors). Pick Italiano or English in Options to force one. Existing installs keep the language they have saved.
+- The two sensors always get the entity ids `sensor.home_flow_explorer_external_flows` and `binary_sensor.home_flow_explorer_flows_worth_checking`. When the service device sat in an area, Home Assistant had added the area name in front (for example `staff_`). Entities that already exist keep their id.
+- The backup flow id no longer contains the backup account. It used to be built from the agent name, which can be an email address (Google Drive), so the address ended up in the map and in the export. It is now a short hash, and any email address left in the output is replaced.
+- The phones node removes duplicates (the same watch registered twice) and tells phones, tablets, watches and computers apart.
+- Netatmo and other cloud cameras: the HomeKit Device alternative is now described as snapshots and motion only, without live video.
+- The manifest declares its category (`computers_network.monitoring`), which clears the HACS validation warning.
+
 ## 2.1.4
 
 - "What leaves the house" no longer counts alarm clocks, timers and reminders as security devices. Alexa Media Player's "Ascending alarm" switches were making the Echo flows show up as security flows and turning on "Flows worth checking". Real alarm panels, locks, cameras, garage doors and gates are still flagged.

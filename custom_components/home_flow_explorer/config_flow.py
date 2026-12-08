@@ -46,7 +46,7 @@ LABELS = {
                  "server": "Server", "cloud": "Servizio cloud", "device": "Dispositivo", "other": "Altro"},
         "medium": {"cable": "Cavo", "wifi": "Wi-Fi", "zigbee": "Zigbee / radio", "internet": "Internet",
                    "internal": "Dentro la stessa macchina"},
-        "ha": "Home Assistant", "it": "Italiano", "en": "English",
+        "ha": "Home Assistant", "it": "Italiano", "en": "English", "auto": "Automatica (segue Home Assistant)",
     },
     "en": {
         "direct": "Cable straight to the router", "via_switch": "Through a switch",
@@ -55,7 +55,7 @@ LABELS = {
                  "server": "Server", "cloud": "Cloud service", "device": "Device", "other": "Other"},
         "medium": {"cable": "Cable", "wifi": "Wi-Fi", "zigbee": "Zigbee / radio", "internet": "Internet",
                    "internal": "Inside the same machine"},
-        "ha": "Home Assistant", "it": "Italiano", "en": "English",
+        "ha": "Home Assistant", "it": "Italiano", "en": "English", "auto": "Automatic (follows Home Assistant)",
     },
 }
 
@@ -125,7 +125,7 @@ class HomeFlowExplorerConfigFlow(ConfigFlow, domain=DOMAIN):
                                     "connected_to": "router", "medium": "cable"})
                     wifi = "ap"
                 self._opts = {
-                    CONF_LANGUAGE: _lang(self.hass),
+                    CONF_LANGUAGE: "auto",
                     CONF_OBJECTS: objects,
                     CONF_HA_LINK: ha_link,
                     CONF_WIFI: wifi,
@@ -274,7 +274,7 @@ class HomeFlowExplorerOptionsFlow(OptionsFlow):
         if cur_wifi not in {v for v, _ in wifi}:
             cur_wifi = wifi[0][0] if wifi else "router"
         schema = vol.Schema({
-            vol.Required(CONF_LANGUAGE, default=self._opts.get(CONF_LANGUAGE, _lang(self.hass))): _select([("it", lab["it"]), ("en", lab["en"])], dropdown=False),
+            vol.Required(CONF_LANGUAGE, default=self._opts.get(CONF_LANGUAGE) or "auto"): _select([("auto", lab["auto"]), ("it", lab["it"]), ("en", lab["en"])], dropdown=False),
             vol.Required(CONF_HA_LINK, default=self._opts.get(CONF_HA_LINK, "router")): _select(links or [("router", "Router")]),
             vol.Required(CONF_WIFI, default=cur_wifi): _select(wifi or [("router", "Router")]),
             vol.Optional(CONF_HOST_LABEL, default=self._opts.get(CONF_HOST_LABEL, "")): TextSelector(),
