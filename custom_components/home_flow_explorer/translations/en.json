@@ -56,7 +56,8 @@
           "remove_object": "Remove objects",
           "settings": "Map settings",
           "ha_switch": "Home Assistant behind a switch",
-          "transfer": "Export or import settings"
+          "transfer": "Export or import settings",
+          "nodered": "Node-RED flows"
         }
       },
       "add_object": {
@@ -136,13 +137,29 @@
         "data": {
           "settings": "Settings"
         }
+      },
+      "nodered": {
+        "title": "Node-RED flows",
+        "description": "Home Flow Explorer reads the flows from Node-RED's admin API (GET /flows) to draw them as scenarios. Leave the address empty to turn it off. User and password are only needed if Node-RED asks for a login. They are kept in this entry and are not part of the exported settings.",
+        "data": {
+          "nodered_url": "Node-RED address",
+          "nodered_user": "User (optional)",
+          "nodered_password": "Password (optional)"
+        },
+        "data_description": {
+          "nodered_url": "For example http://192.168.1.10:1880. The address is checked when you save."
+        }
       }
     },
     "abort": {
       "nothing_to_remove": "There is nothing to remove."
     },
     "error": {
-      "invalid_settings": "These settings could not be read. Paste the text exactly as it was exported."
+      "invalid_settings": "These settings could not be read. Paste the text exactly as it was exported.",
+      "invalid_url": "Enter an address that starts with http:// or https:// and has no user name in it.",
+      "nodered_unreachable": "Node-RED could not be reached at that address.",
+      "nodered_login": "Node-RED did not accept the user name and password.",
+      "nodered_unexpected": "Node-RED answered, but not with a list of flows."
     }
   },
   "services": {

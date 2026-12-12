@@ -56,7 +56,8 @@
           "remove_object": "Rimuovi oggetti",
           "settings": "Impostazioni della mappa",
           "ha_switch": "Home Assistant dietro uno switch",
-          "transfer": "Esporta o importa le impostazioni"
+          "transfer": "Esporta o importa le impostazioni",
+          "nodered": "Flussi Node-RED"
         }
       },
       "add_object": {
@@ -136,13 +137,29 @@
         "data": {
           "settings": "Impostazioni"
         }
+      },
+      "nodered": {
+        "title": "Flussi Node-RED",
+        "description": "Home Flow Explorer legge i flussi dall'API di amministrazione di Node-RED (GET /flows) per disegnarli come scenari. Lascia l'indirizzo vuoto per spegnere la lettura. Utente e password servono solo se Node-RED chiede il login. Restano in questa voce e non fanno parte delle impostazioni esportate.",
+        "data": {
+          "nodered_url": "Indirizzo di Node-RED",
+          "nodered_user": "Utente (facoltativo)",
+          "nodered_password": "Password (facoltativa)"
+        },
+        "data_description": {
+          "nodered_url": "Per esempio http://192.168.1.10:1880. L'indirizzo viene verificato al salvataggio."
+        }
       }
     },
     "abort": {
       "nothing_to_remove": "Non ci sono oggetti da rimuovere."
     },
     "error": {
-      "invalid_settings": "Non riesco a leggere queste impostazioni. Incolla il testo esattamente come è stato esportato."
+      "invalid_settings": "Non riesco a leggere queste impostazioni. Incolla il testo esattamente come è stato esportato.",
+      "invalid_url": "Inserisci un indirizzo che inizia con http:// o https:// e non contiene un nome utente.",
+      "nodered_unreachable": "Node-RED non risponde a quell'indirizzo.",
+      "nodered_login": "Node-RED non ha accettato utente e password.",
+      "nodered_unexpected": "Node-RED ha risposto, ma non con un elenco di flussi."
     }
   },
   "services": {

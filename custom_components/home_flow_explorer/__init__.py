@@ -97,8 +97,8 @@ async def async_graph(hass: HomeAssistant, entry: ConfigEntry, language: str | N
     `language` is the viewer's language (the card sends it). It is used only while the
     "Text language" option is on Automatic; otherwise the option wins.
     """
-    snap = await async_snapshot(hass)
     opts = {**entry.data, **entry.options}
+    snap = await async_snapshot(hass, opts)
     if opts.get("language") not in ("it", "en") and language:
         opts["language"] = language[:2].lower()
     try:

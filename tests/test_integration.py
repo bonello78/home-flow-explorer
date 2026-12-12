@@ -170,8 +170,8 @@ async def test_security_flows_and_sensors(hass, hass_ws_client):
     real = __import__("custom_components.home_flow_explorer.collect", fromlist=["x"])
     orig = real.async_snapshot
 
-    async def snap(h):
-        data = await orig(h)
+    async def snap(h, opts=None):
+        data = await orig(h, opts)
         data["integrations"].update(fake)
         return data
 

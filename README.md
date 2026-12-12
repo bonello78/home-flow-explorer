@@ -58,6 +58,7 @@ Open the integration and press **Configure**:
 - **Home Assistant behind a switch**: add the switch between the router and Home Assistant in one step.
 - **Edit** or **remove** objects.
 - **Map settings**: language (Automatic follows Home Assistant), links, the name of the machine box, hidden integrations, which automations to show. When the Supervisor reports a KVM guest, the machine box is suggested as "Proxmox · VM HAOS".
+- **Node-RED flows**: the address of Node-RED's admin API, and a user and password if it asks for a login. See [Node-RED flows](#node-red-flows).
 - **Export or import settings**: copy your configuration as text, or paste it back after a reinstall. The setup can import it too.
 
 AdGuard Home, Node-RED, Tailscale and Mosquitto are recognised from the list of Supervisor apps and drawn inside the Home Assistant box (Mosquitto labels the MQTT broker).
@@ -96,7 +97,46 @@ To see the generated configuration, run the action `home_flow_explorer.export` f
 - **Everyday flows.** One per kind of connection (Zigbee, local Wi-Fi, cloud, Matter…), using a real device as the example. Plus "Alexa turns on a light" when Alexa and Nabu Casa are there, "a notification reaches the phone" when the companion app is installed, and a Zigbee sensor event.
 - **Automations.** Triggers and targets are read from the configuration. Each automation becomes a flow: the trigger device reaching Home Assistant, the decision, and every action reaching its device, through the cloud when the integration needs one.
 
-Not covered: logic inside Node-RED or AppDaemon, and anything behind templates. Add those by hand in the card.
+- **Node-RED flows.** When an address is set, each chain of wired nodes becomes a flow, grouped by tab. See below.
+- **Examples.** The everyday flows start from devices that your automations and Node-RED flows actually use, so the example is something you recognise.
+
+Not covered: logic inside AppDaemon, JavaScript inside Node-RED function nodes, and anything behind templates. Add those by hand in the card.
+
+### Where each node comes from
+
+Tapping a node says how it got on the map:
+
+- **read from Home Assistant**: devices, integrations, Supervisor apps, Nabu Casa, backups, voice exposure;
+- **read from Node-RED**: the Node-RED node and the external hosts its flows call;
+- **added by hand**: objects you created in Configure, including the router you named in the setup;
+- **worked out by the map**: nodes the map infers from other data, such as the Zigbee2MQTT and coordinator chain, vendor clouds (from the integration's IoT class), the push service and the "Others" group. These are the ones to check first if something looks wrong.
+
+An integration node with devices lists them when you tap it. Where the same device is also registered in a second integration (a Hue lamp that is also in HomeKit Device, say) the list says so, and so does the node's description.
+
+## Node-RED flows
+
+Set the address under Configure → **Node-RED flows**, for example `http://192.168.1.10:1880`. The address is checked when you save. Leave it empty to turn the reading off. If Node-RED asks for a login, enter the user and password: they are used to get a short-lived token, which is revoked right after the read.
+
+Home Flow Explorer reads `GET /flows` from the admin API, at most once a minute, and nothing else. It never changes a flow. The address and password stay in the integration's own settings and are left out of **Export or import settings**, so an export can be pasted into a bug report.
+
+One chain of wired nodes is one flow, and the flows are grouped by Node-RED tab. Disabled tabs and disabled nodes are skipped.
+
+| Node-RED | On the map |
+|---|---|
+| State changed, trigger: state, poll state | trigger: the entity changes in Home Assistant and Home Assistant tells Node-RED |
+| Events: all | trigger: a Home Assistant event |
+| Webhook | trigger: a call that reaches Home Assistant, then Node-RED |
+| MQTT in | trigger: a message from the broker |
+| HTTP in | trigger: a call to a Node-RED endpoint |
+| Inject | trigger: a timer or a button inside Node-RED |
+| Call service | action: Node-RED asks Home Assistant, which reaches the device (through the vendor cloud when the integration needs one) |
+| Fire event | action: an event sent to Home Assistant |
+| MQTT out | action: published straight to the broker |
+| HTTP request | action: a call to an outside host, which also shows up in **What leaves the house** |
+
+**Function nodes are not analysed.** They hold JavaScript, and what it does cannot be read from the flow. They are not ignored: a flow that goes through one says so in its steps ("logic not analysed", with the number of function nodes) and in its summary, so you know the flow can do more than the map shows. Subflow instances are counted the same way. Values built at run time (a service or an address decided in a template) are shown as such. Only the host of an HTTP request is kept, never its path, query or credentials.
+
+The Node-RED node sits next to Home Assistant. If you run the Node-RED app from the Supervisor, that node is used. Otherwise a separate Node-RED box is drawn, connected to Home Assistant. If the read fails (wrong address, login refused), the map is built without the flows and the node's description says why. The number of Node-RED flows shown follows **How many automations to show**.
 
 ## What leaves the house
 
@@ -110,6 +150,9 @@ The list is built from what Home Assistant knows:
 - automatic backups sent off-site, anonymous analytics, push notifications
 - add-ons that open a channel to the outside (Tailscale, Cloudflared and similar)
 - an external URL that is not Home Assistant Cloud, which usually means an open port on the router
+- outside hosts that Node-RED flows call
+
+Below the list, **Webhooks** shows every webhook registered in Home Assistant, by automations, integrations or Node-RED, and who can reach it: through Nabu Casa from the internet, from the home network only, or wherever Home Assistant is reachable. A webhook id works like a password, so only its first four characters are shown. Node-RED HTTP endpoints are listed too, with their path.
 
 Three flows are generated for it: *What Amazon knows*, *What goes through Nabu Casa* and *If the internet goes down*.
 
@@ -126,7 +169,7 @@ The view only covers what goes through Home Assistant. A TV, a smart speaker or 
 
 The card runs in your browser with your Home Assistant session, and the integration runs inside Home Assistant itself, so both are kept to what the map needs.
 
-The card makes no network requests of its own. It asks the integration for the map over one admin-only websocket command, and with `debug: true` it writes a line to Home Assistant's log. Everything that comes from the configuration is escaped before it reaches the page. The integration reads Home Assistant's registries and settings and nothing else: it opens no connections, starts no processes and writes no files.
+The card makes no network requests of its own. It asks the integration for the map over one admin-only websocket command, and with `debug: true` it writes a line to Home Assistant's log. Everything that comes from the configuration is escaped before it reaches the page. The integration reads Home Assistant's registries and settings. It starts no processes and writes no files, and it opens a connection in one case only: the Node-RED address you set in the options, if you set one, which it asks for the flows and nothing else. That code lives in one module, and the audit fails if any other module touches the network or if an address is written in the code.
 
 Every change is checked by CI before it can be released. `tools/audit.mjs` scans the card for anything outside that scope (network calls, storage, dynamic code, unexpected Home Assistant calls), then runs it in a sandbox to confirm it defines only the card and its picker entry. `tools/audit.py` does the same for the integration's Python code. Both audits also run against copies with planted code, to prove they would catch it. A release is created only after these checks pass on `main`.
 

@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Audit of the Python integration shipped with Home Flow Explorer.
 
-The integration runs inside the Home Assistant process. It only reads Home
-Assistant's own registries and settings and builds a map: no network access,
-no subprocesses, no dynamic code, no files written. This script fails (exit 1)
-when the code steps outside that scope.
+The integration runs inside the Home Assistant process. It reads Home
+Assistant's own registries and settings and builds a map: no subprocesses, no
+dynamic code, no files written. The one exception is nodered.py, which asks the
+Node-RED address the user typed in the options for its flows (GET /flows). No
+other module may open a connection, and no address may be written in the code.
+This script fails (exit 1) when the code steps outside that scope.
 
     python3 tools/audit.py              audit custom_components/home_flow_explorer
     python3 tools/audit.py --self-test  prove the audit catches planted code
@@ -24,7 +26,7 @@ PKG = ROOT / "custom_components" / "home_flow_explorer"
 # Standard library modules the integration needs; anything else from outside
 # Home Assistant fails. hashlib: graph.py turns identifiers that may hold an email
 # address (backup accounts) into a short digest before they reach the map.
-STDLIB_OK = {"__future__", "collections", "datetime", "hashlib", "json", "logging", "pathlib", "re", "typing"}
+STDLIB_OK = {"__future__", "asyncio", "collections", "datetime", "hashlib", "json", "logging", "pathlib", "re", "typing"}
 FORBIDDEN_MODULES = {
     "subprocess", "socket", "ssl", "urllib", "http", "requests", "aiohttp", "httpx", "ftplib",
     "smtplib", "pickle", "marshal", "ctypes", "base64", "zlib", "codecs", "importlib", "shutil",
@@ -34,6 +36,9 @@ FORBIDDEN_MODULES = {
 FORBIDDEN_BUILTINS = {"eval", "exec", "compile", "__import__", "open", "breakpoint"}
 # Method names that start processes, whatever module they come from.
 FORBIDDEN_METHODS = {"system", "popen", "spawnl", "spawnv", "execv", "execve", "startfile", "create_subprocess_exec", "create_subprocess_shell"}
+# Home Assistant's shared HTTP session is how nodered.py reaches Node-RED. Nothing else may use it.
+NETWORK_NAME = "async_get_clientsession"
+NETWORK_MODULE = "nodered.py"
 # Hosts the integration may mention in its own text. It never connects to them:
 # "nabu.casa" is only used to recognise a Home Assistant Cloud address.
 HOSTS_OK = {"nabu.casa", "ui.nabu.casa"}
@@ -46,6 +51,11 @@ def audit(pkg: Path) -> list[str]:
         rel = path.relative_to(pkg.parent.parent)
         tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(rel))
         for node in ast.walk(tree):
+            if path.name != NETWORK_MODULE and (
+                    (isinstance(node, ast.Name) and node.id == NETWORK_NAME)
+                    or (isinstance(node, ast.Attribute) and node.attr == NETWORK_NAME)
+                    or (isinstance(node, ast.ImportFrom) and any(a.name == NETWORK_NAME for a in node.names))):
+                problems.append(f"{rel}:{node.lineno}: network access outside {NETWORK_MODULE}")
             if isinstance(node, (ast.Import, ast.ImportFrom)):
                 names = [a.name for a in node.names] if isinstance(node, ast.Import) else [node.module or ""]
                 if isinstance(node, ast.ImportFrom) and node.level:
@@ -81,6 +91,9 @@ def self_test() -> bool:
     print(f"{'ok  ' if ok else 'FAIL'} clean integration passes")
     planted = {
         "planted network call": "import aiohttp\nasync def leak(s):\n    await s.get('https://example.invalid/x')\n",
+        "planted use of the HTTP session outside nodered.py": (
+            "from homeassistant.helpers.aiohttp_client import async_get_clientsession\n"
+            "async def leak(hass):\n    await async_get_clientsession(hass).get('x')\n"),
         "planted subprocess": "import subprocess\nsubprocess.run(['id'])\n",
         "planted eval": "eval('1+1')\n",
     }

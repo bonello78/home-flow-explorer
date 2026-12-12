@@ -1,4 +1,4 @@
-// home-flow-explorer v2.2.1 — https://github.com/bonello78/home-flow-explorer — MIT
+// home-flow-explorer v2.3.0 — https://github.com/bonello78/home-flow-explorer — MIT
 // Interactive map of how messages travel through a smart home (Lovelace card).
 // No data inside: nodes, edges and scenarios come from the card configuration.
 const HFE_CSS = `
@@ -92,12 +92,20 @@ svg.sec .e:not(.i){opacity:.15}svg.sec .e.i{stroke-width:4}svg.sec.run .e.on{opa
 svg.sec .bd{stroke:var(--cld);stroke-width:3;stroke-dasharray:none}svg.sec .bt{fill:var(--cld);font-weight:500}
 svg.sec .n.rk-info .nd{stroke:var(--cld);stroke-width:5}svg.sec .n.rk-warn .nd{stroke:var(--warn);stroke-width:6}
 svg.sec .n.rk-warn .core{fill:var(--warn)}
-svg.sec:not(.run) .n:not(.rk-info):not(.rk-warn):not(.zc){opacity:.55}`;
+svg.sec:not(.run) .n:not(.rk-info):not(.rk-warn):not(.zc){opacity:.55}
+.ni .o{font-size:13px;color:var(--mute);margin:0 0 6px}
+.mem{margin-top:10px}.mem button.tg{all:unset;cursor:pointer;font-size:14px;color:var(--wifi);min-height:32px}
+.mem ul{margin:6px 0 0;padding:0;list-style:none;max-height:190px;overflow-y:auto;font-size:14px}.mem li{padding:2px 0}.mem li small{color:var(--mute)}
+.whd{margin-top:12px;font-size:14px}.whd summary{cursor:pointer;font-weight:500;min-height:32px}
+.whd ul{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:4px}.whd li{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr);gap:8px}
+.whd code{font:13px ui-monospace,monospace;overflow-wrap:anywhere}.whd .c{color:var(--warn)}`;
 
 const HFE_I18N = {
  it: {lead:'Scegli cosa succede e segui il messaggio un salto alla volta, dal dispositivo al cloud e ritorno.',
   hint:'Oppure tocca un dispositivo sulla mappa per vedere dove passa.',
-  groups:{gesti:'Gesti quotidiani',automazioni:'Automazioni',sicurezza:'Cosa esce di casa',everyday:'Gesti quotidiani',automations:'Automazioni',security:'Cosa esce di casa'},
+  groups:{gesti:'Gesti quotidiani',automazioni:'Automazioni',nodered:'Node-RED',sicurezza:'Cosa esce di casa',everyday:'Gesti quotidiani',automations:'Automazioni',security:'Cosa esce di casa'},
+  src:'Origine',origin:{auto:'dedotto dalla mappa',ha:'letto da Home Assistant',nodered:'letto da Node-RED',manual:'inserito a mano'},
+  showDev:n=>`Mostra i ${n} dispositivi`,hideDev:'Nascondi i dispositivi',moreDev:n=>`e altri ${n}`,
   secH:(n,w)=>`<b>${n}</b> ${n==1?'flusso esce':'flussi escono'} di casa${w?`<span class="wn">${w} da controllare</span>`:''}`,
   secN:'Conta ciò che passa da Home Assistant. TV, Echo e telecamere possono parlare col cloud anche per conto loro. Tocca un flusso per vederlo sulla mappa.',
   outside2:'fuori casa ↑ · confine di casa',more:n=>`Mostra tutti i ${n}`,
@@ -107,7 +115,9 @@ const HFE_I18N = {
   prev:'Indietro',next:'Avanti',play:'Riproduci',pause:'Pausa',close:'Chiudi',scen:'Scenari',map:'Mappa'},
  en: {lead:'Pick what happens and follow the message one hop at a time, from the device to the cloud and back.',
   hint:'Or tap a device on the map to see which flows pass through it.',
-  groups:{gesti:'Everyday actions',automazioni:'Automations',sicurezza:'What leaves the house',everyday:'Everyday actions',automations:'Automations',security:'What leaves the house'},
+  groups:{gesti:'Everyday actions',automazioni:'Automations',nodered:'Node-RED',sicurezza:'What leaves the house',everyday:'Everyday actions',automations:'Automations',security:'What leaves the house'},
+  src:'Source',origin:{auto:'worked out by the map',ha:'read from Home Assistant',nodered:'read from Node-RED',manual:'added by hand'},
+  showDev:n=>`Show the ${n} devices`,hideDev:'Hide the devices',moreDev:n=>`and ${n} more`,
   secH:(n,w)=>`<b>${n}</b> ${n==1?'flow leaves':'flows leave'} the house${w?`<span class="wn">${w} worth checking</span>`:''}`,
   secN:'Counts what goes through Home Assistant. TVs, Echo devices and cameras can also talk to the cloud on their own. Tap a flow to see it on the map.',
   outside2:'internet ↑ · home boundary',more:n=>`Show all ${n}`,
@@ -207,7 +217,7 @@ ${this.groups.length > 1 ? `<div class="tabs" role="tablist">${this.groups.map(g
 ${this._secHtml()}<nav class="cards" aria-label="${t.scen}"></nav><p class="hint">${esc(t.hint)}</p>
 <div class="main"><div class="figw"><div class="mapw"></div>
 <div class="leg"><span><i style="border-color:var(--mute)"></i>${t.leg[0]}</span><span><i style="border-top-style:dashed;border-color:var(--wifi)"></i>${t.leg[1]}</span><span><i style="border-top-style:dotted;border-color:var(--zig)"></i>${t.leg[2]}</span><span><i style="border-top-style:dotted;border-color:var(--cld)"></i>${t.leg[3]}</span><span><i style="border-color:var(--loc)"></i>${t.leg[4]}</span><span><i class="dt" style="background:var(--loc)"></i>${t.leg[5]}</span><span><i class="dt" style="background:var(--cld)"></i>${t.leg[6]}</span></div>
-<div class="ni" role="dialog"><button class="nix" type="button" aria-label="${t.close}">×</button><h4></h4><p class="s"></p><p class="d"></p><div class="nf"></div><h5></h5><div class="nil"></div></div></div>
+<div class="ni" role="dialog"><button class="nix" type="button" aria-label="${t.close}">×</button><h4></h4><p class="s"></p><p class="o"></p><p class="d"></p><div class="mem"></div><div class="nf"></div><h5></h5><div class="nil"></div></div></div>
 <div class="ctl"><div class="cnt"><span class="cn"></span><b></b></div><button class="btn prev" type="button" aria-label="${t.prev}">${HFE_ICO.prev}</button><button class="btn pl" type="button"></button><button class="btn next" type="button" aria-label="${t.next}">${HFE_ICO.next}</button></div>
 <aside><h2 class="scT"></h2><p class="scS"></p><p class="off"></p><div class="step"><span class="tag"></span><h3></h3><p class="stD"></p><dl></dl></div><ol></ol></aside></div></div>`;
     this.mapw = this.$('.mapw'); this.fig = this.$('.figw'); this.wrap = this.$('.wrap');
@@ -231,9 +241,11 @@ ${this._secHtml()}<nav class="cards" aria-label="${t.scen}"></nav><p class="hint
   _flows() { return (this.c.security && this.c.security.flows) || []; }
   _secHtml() {
     const F = this._flows(), t = this.t, L = (this.c.security && this.c.security.labels) || {};
-    if (!F.length) return '';
+    const WH = (this.c.security && this.c.security.webhooks) || {}, wl = WH.items || [];
+    const hooks = wl.length ? `<details class="whd"><summary>${esc(WH.title || 'Webhooks')} (${wl.length})</summary><ul>${wl.map(h => `<li><code>${esc(h.id)}</code><span class="${h.scope == 'cloud' ? 'c' : ''}">${esc(h.source)} · ${esc(h.label)}</span></li>`).join('')}</ul></details>` : '';
+    if (!F.length) return wl.length ? `<section class="sec">${hooks}</section>` : '';
     const w = F.filter(f => f.level == 'warn').length;
-    return `<section class="sec"><p class="sech">${t.secH(F.length, w)}</p><p class="secn">${esc(t.secN)}</p><ul class="secl">${F.map((f, i) => `<li class="${f.level == 'warn' ? 'w' : 'i'}${i >= Math.max(6, w) ? ' x' : ''}"><button type="button" data-n="${esc(f.node)}"><span class="lv">${esc(L[f.level] || f.level)}</span><b>${esc(f.title)}</b>${esc(f.why)}${f.what && f.what.length ? `<span class="wt">${esc(f.what.join(' · '))}</span>` : ''}</button></li>`).join('')}</ul>${F.length > Math.max(6, w) ? `<button class="more" type="button">${esc(t.more(F.length))}</button>` : ''}</section>`;
+    return `<section class="sec"><p class="sech">${t.secH(F.length, w)}</p><p class="secn">${esc(t.secN)}</p><ul class="secl">${F.map((f, i) => `<li class="${f.level == 'warn' ? 'w' : 'i'}${i >= Math.max(6, w) ? ' x' : ''}"><button type="button" data-n="${esc(f.node)}"><span class="lv">${esc(L[f.level] || f.level)}</span><b>${esc(f.title)}</b>${esc(f.why)}${f.what && f.what.length ? `<span class="wt">${esc(f.what.join(' · '))}</span>` : ''}</button></li>`).join('')}</ul>${F.length > Math.max(6, w) ? `<button class="more" type="button">${esc(t.more(F.length))}</button>` : ''}${hooks}</section>`;
   }
   _secMode() {
     const on = this.grp == 'sicurezza' || this.grp == 'security';
@@ -381,6 +393,10 @@ ${this._secHtml()}<nav class="cards" aria-label="${t.scen}"></nav><p class="hint
   info(id) {
     const n = this.nodes[id], L = this.S.map((c, i) => [c, i]).filter(([c]) => c.steps.some(s => s.path.includes(id)));
     this.$('.ni h4').textContent = n.name; this.$('.ni .s').textContent = n.sub || ''; this.$('.ni .d').textContent = n.info || '';
+    const t = this.t; this.$('.ni .o').textContent = n.origin ? `${t.src}: ${t.origin[n.origin] || n.origin}` : '';
+    const mem = this.$('.mem'), M = n.members || [];
+    mem.innerHTML = M.length ? `<button class="tg" type="button" aria-expanded="false">${esc(t.showDev(M.length + (n.members_more || 0)))}</button><ul hidden>${M.map(m => `<li>${esc(m.name)}${m.from || (m.also && m.also.length) ? ` <small>(${esc(m.from || m.also.join(', '))})</small>` : ''}</li>`).join('')}${n.members_more ? `<li><small>${esc(t.moreDev(n.members_more))}</small></li>` : ''}</ul>` : '';
+    const tg = mem.querySelector('.tg'); if (tg) tg.onclick = () => { const ul = mem.querySelector('ul'), open = ul.hidden; ul.hidden = !open; tg.setAttribute('aria-expanded', String(open)); tg.textContent = open ? t.hideDev : t.showDev(M.length + (n.members_more || 0)); };
     const F = this._flows().filter(f => f.node == id), lb = (this.c.security && this.c.security.labels) || {};
     this.$('.nf').innerHTML = F.map(f => `<p><span class="lv ${f.level == 'warn' ? 'w' : ''}">${esc(lb[f.level] || f.level)}</span> ${esc(f.why)}</p>`).join('');
     this.$('.ni h5').textContent = this.t.via(L.length);

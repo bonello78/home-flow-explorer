@@ -1,0 +1,286 @@
+"""Node-RED: parsing the flows, the map built from them, the HTTP read and the options step."""
+
+import json
+
+import pytest
+from homeassistant import data_entry_flow
+from homeassistant.setup import async_setup_component
+
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from custom_components.home_flow_explorer.const import DOMAIN
+from custom_components.home_flow_explorer.graph import build
+from custom_components.home_flow_explorer.nodered import NodeRedError, async_fetch_flows, parse_flows, valid_url
+
+FLOWS = [
+    {"id": "t1", "type": "tab", "label": "Kitchen"},
+    {"id": "t2", "type": "tab", "label": "Off tab", "disabled": True},
+    # light turns on when the motion sensor fires, through a function node
+    {"id": "a", "z": "t1", "type": "server-state-changed", "name": "Motion", "entityidfilter": "binary_sensor.motion",
+     "entityidfiltertype": "exact", "wires": [["f"]]},
+    {"id": "f", "z": "t1", "type": "function", "func": "return msg;", "wires": [["s", "h"]]},
+    {"id": "s", "z": "t1", "type": "api-call-service", "domain": "light", "service": "turn_on",
+     "entityId": "light.lamp", "wires": [[]]},
+    {"id": "h", "z": "t1", "type": "http request", "method": "POST",
+     "url": "https://user:hunter2@hooks.example.org/path?token=abc", "wires": [[]]},
+    # a separate chain in the same tab
+    {"id": "m", "z": "t1", "type": "mqtt in", "topic": "home/door", "wires": [["m2"]]},
+    {"id": "m2", "z": "t1", "type": "mqtt out", "topic": "home/siren/set", "wires": []},
+    {"id": "w", "z": "t1", "type": "ha-webhook", "webhookId": "abcd1234secret", "wires": [["x"]]},
+    {"id": "x", "z": "t1", "type": "api-call-service", "domain": "{{msg.domain}}", "service": "x", "wires": []},
+    {"id": "hi", "z": "t1", "type": "http in", "url": "/ping", "method": "get", "wires": [[]]},
+    # chain with nothing recognisable, a disabled node, and a node on a disabled tab
+    {"id": "c", "z": "t1", "type": "change", "wires": [[]]},
+    {"id": "d", "z": "t1", "type": "mqtt in", "topic": "off", "d": True, "wires": [[]]},
+    {"id": "o", "z": "t2", "type": "mqtt in", "topic": "gone", "wires": [[]]},
+]
+
+
+def _dev(i, name, domain, **kw):
+    return {"id": i, "name": name, "domain": domain, "via": None, "identifiers": [[domain, i]], "manufacturer": None,
+            "model": None, "entry_type": None, "disabled": False, "area": None, "domains": [domain], **kw}
+
+
+OPTS = {"language": "en", "objects": [{"id": "router", "name": "Router", "kind": "router"}],
+        "ha_link": "router", "wifi": "router"}
+
+
+def _snap(**kw):
+    snap = {"external": {}, "language": "en", "host_label": None, "integrations": {}, "entries": [],
+            "devices": [], "entities": [], "automations": [], "nodered": None}
+    snap.update(kw)
+    return snap
+
+
+def _ent(eid, dev, platform):
+    return {"entity_id": eid, "device_id": dev, "platform": platform, "name": None, "entity_category": None,
+            "disabled": False, "device_class": None}
+
+
+def test_parse_flows_chains_and_decisions():
+    out = parse_flows(FLOWS)
+    assert out["tabs"] == 1
+    tabs = {(c["tab"], c["triggers"][0]["kind"] if c["triggers"] else None) for c in out["chains"]}
+    assert ("Kitchen", "ha_state") in tabs and ("Kitchen", "mqtt_in") in tabs
+    motion = next(c for c in out["chains"] if c["triggers"][0]["kind"] == "ha_state")
+    assert [a["kind"] for a in motion["actions"]] == ["ha_service", "http_out"]
+    assert motion["actions"][0]["entities"] == ["light.lamp"]
+    # function nodes are counted, not ignored
+    assert motion["unanalysed"] == 1 and out["unanalysed"] == 1
+    # the credentials and the query string of a URL never reach the result
+    assert motion["actions"][1]["host"] == "hooks.example.org"
+    assert "hunter2" not in json.dumps(out["chains"]) and "token" not in json.dumps(out["chains"])
+    # a service chosen at run time is kept, without a name
+    hook = next(c for c in out["chains"] if c["triggers"][0]["kind"] == "ha_webhook")
+    assert hook["actions"][0]["service"] == ""
+    # disabled tab and disabled node are skipped, a chain with nothing recognisable is not a chain
+    assert not any(c["triggers"] and c["triggers"][0].get("topic") in ("gone", "off") for c in out["chains"])
+    assert len(out["chains"]) == 4
+    assert {w.get("path") for w in out["webhooks"] if not w["id"]} == {"/ping"}
+
+
+def test_parse_accepts_v2_and_rejects_junk():
+    assert parse_flows({"rev": "1", "flows": FLOWS})["tabs"] == 1
+    with pytest.raises(NodeRedError):
+        parse_flows({"nope": 1})
+
+
+def test_valid_url():
+    assert valid_url("http://192.168.1.2:1880") and valid_url("https://nr.local/admin")
+    assert not valid_url("ftp://x") and not valid_url("http://user:pw@host") and not valid_url("")
+
+
+def _home_snap(nodered):
+    devs = [_dev("d1", "Lamp", "mqtt"), _dev("d2", "Motion", "mqtt")]
+    ents = [_ent("light.lamp", "d1", "mqtt"), _ent("binary_sensor.motion", "d2", "mqtt")]
+    return _snap(devices=devs, entities=ents, entries=[{"entry_id": "m", "domain": "mqtt", "disabled": False}],
+                 integrations={"mqtt": {"name": "MQTT", "iot_class": "local_push", "type": "hub"}}, nodered=nodered)
+
+
+def test_map_has_node_red_attached_to_ha_with_scenarios():
+    out = build(_home_snap(parse_flows(FLOWS)), OPTS)
+    nodes = {n["id"]: n for n in out["nodes"]}
+    assert nodes["nodered"]["origin"] == "nodered"
+    assert any(set(e[:2]) == {"nodered", "ha"} for e in out["edges"])
+    scen = [s for s in out["scenarios"] if s["group"] == "nodered"]
+    assert len(scen) == 4 and all(s["title"].startswith("Node-RED · Kitchen") for s in scen)
+    motion = next(s for s in scen if "Motion" in s["title"])
+    # the trigger comes from the device group through Home Assistant to Node-RED, the action goes back out
+    first, run, act = motion["steps"][0], motion["steps"][1], motion["steps"][2]
+    assert first["path"][-1] == "nodered" and "ha" in first["path"]
+    assert "function nodes" in run["text"] and run["data"][-1] == ["Logic not analysed", "1"]
+    assert act["path"][0] == "nodered" and act["path"][-1] == "grp_mqtt"
+    ext = next(st for st in motion["steps"] if st["title"] == "Calls hooks.example.org")
+    assert ext["out"] is True
+    assert "nr_ext_hooks_example_org" in nodes and nodes["nr_ext_hooks_example_org"]["origin"] == "nodered"
+    flow = next(f for f in out["security"]["flows"] if f["node"] == "nr_ext_hooks_example_org")
+    assert "Kitchen" in flow["why"]
+    # every path step is a real node
+    ids = set(nodes)
+    assert all(p in ids for s in out["scenarios"] for st in s["steps"] for p in st["path"])
+    assert "hunter2" not in json.dumps(out) and "abcd1234secret" not in json.dumps(out)
+
+
+def test_node_red_app_node_is_reused():
+    snap = _home_snap(parse_flows(FLOWS))
+    snap["apps"] = [{"slug": "a0d7b954_nodered", "name": "Node-RED", "started": True}]
+    out = build(snap, OPTS)
+    assert sum(1 for n in out["nodes"] if n["name"] == "Node-RED") == 1
+    node = next(n for n in out["nodes"] if n["id"] == "app_node_red")
+    assert node["origin"] == "nodered" and "Supervisor app" in node["info"]
+    assert any(s["steps"][0]["path"][-1] == "app_node_red" for s in out["scenarios"] if s["group"] == "nodered")
+
+
+def test_node_red_unreadable_keeps_the_map():
+    out = build(_home_snap({"error": "login"}), OPTS)
+    node = next(n for n in out["nodes"] if n["id"] == "nodered")
+    assert "not accepted" in node["info"] and node["origin"] == "manual"
+    assert not [s for s in out["scenarios"] if s["group"] == "nodered"]
+    assert build(_home_snap(None), OPTS)["nodes"]  # not configured: no Node-RED node at all
+    assert not any(n["id"] == "nodered" for n in build(_home_snap(None), OPTS)["nodes"])
+
+
+def test_origin_of_every_node():
+    out = build(_home_snap(None), {**OPTS, "objects": []})
+    origins = {n["id"]: n["origin"] for n in out["nodes"]}
+    assert origins["router"] == "auto" and origins["ha"] == "ha" and origins["grp_mqtt"] == "ha"
+    opts = {**OPTS, "objects": [{"id": "router", "name": "Fritz", "kind": "router"},
+                                {"id": "obj_nas", "name": "NAS", "kind": "nas", "connected_to": "router"}]}
+    origins = {n["id"]: n["origin"] for n in build(_home_snap(None), opts)["nodes"]}
+    assert origins["router"] == "manual" and origins["obj_nas"] == "manual"
+    assert all(n["origin"] in ("auto", "ha", "nodered", "manual") for n in out["nodes"])
+
+
+def test_groups_list_members_and_shared_devices():
+    devs = [_dev("d1", "Kitchen light", "hue", domains=["hue", "homekit_controller"]), _dev("d2", "Desk light", "hue")]
+    ents = [_ent("light.k", "d1", "hue"), _ent("light.d", "d2", "hue")]
+    snap = _snap(devices=devs, entities=ents, entries=[{"entry_id": "h", "domain": "hue", "disabled": False}],
+                 integrations={"hue": {"name": "Philips Hue", "iot_class": "local_push"},
+                               "homekit_controller": {"name": "HomeKit Device", "iot_class": "local_push"}})
+    node = next(n for n in build(snap, OPTS)["nodes"] if n["id"] == "grp_hue")
+    assert [m["name"] for m in node["members"]] == ["Desk light", "Kitchen light"]
+    assert node["shared"] == 1 and node["members"][1]["also"] == ["HomeKit Device"]
+    assert "also appear in another integration: Kitchen light (HomeKit Device)" in node["info"]
+
+
+def test_webhooks_list_masks_ids():
+    auto = {"entity_id": "automation.gate", "name": "Gate", "enabled": True,
+            "config": {"triggers": [{"trigger": "webhook", "webhook_id": "gatehook-123456"}], "actions": []}}
+    ext = {"cloud": {"logged_in": True, "remote": False, "alexa": False, "google": False, "cloudhooks": 1,
+                     "cloudhook_ids": ["gatehook-123456"]},
+           "webhooks": [{"id": "gatehook-123456", "domain": "automation", "name": "Gate", "local_only": False},
+                        {"id": "appxyz-999999", "domain": "mobile_app", "name": "Phone", "local_only": True},
+                        {"id": "other-777777", "domain": "esphome", "name": None, "local_only": False}]}
+    snap = _snap(automations=[auto], external=ext, entries=[{"entry_id": "c", "domain": "cloud", "disabled": False}],
+                 integrations={"esphome": {"name": "ESPHome"}}, nodered=parse_flows(FLOWS))
+    out = build(snap, OPTS)
+    items = out["security"]["webhooks"]["items"]
+    by_id = {h["id"]: h for h in items}
+    assert by_id["gate…"]["scope"] == "cloud" and by_id["gate…"]["source"] == "Automation Gate"
+    assert by_id["appx…"]["scope"] == "local"
+    assert by_id["othe…"]["scope"] == "open" and "ESPHome" in by_id["othe…"]["source"]
+    assert by_id["/ping"]["scope"] == "nodered"
+    assert items[0]["scope"] == "cloud"
+    text = json.dumps(out)
+    assert "123456" not in text and "999999" not in text and "abcd1234secret" not in text
+
+
+def test_examples_start_from_entities_in_use():
+    devs = [_dev("d1", "Aaa light", "mqtt"), _dev("d2", "Zzz light", "mqtt")]
+    ents = [_ent("light.aaa", "d1", "mqtt"), _ent("light.zzz", "d2", "mqtt")]
+    auto = {"entity_id": "automation.z", "name": "Z", "enabled": True,
+            "config": {"triggers": [{"trigger": "state", "entity_id": "light.zzz"}], "actions": []}}
+    snap = _snap(devices=devs, entities=ents, automations=[auto],
+                 entries=[{"entry_id": "m", "domain": "mqtt", "disabled": False}],
+                 integrations={"mqtt": {"name": "MQTT", "iot_class": "local_push"}})
+    titles = [s["title"] for s in build(snap, {**OPTS, "max_gestures": 1})["scenarios"] if s["group"] == "gesti"]
+    assert "Zzz light" in titles[0]
+    assert "Aaa light" in build(_snap(devices=devs, entities=ents, entries=snap["entries"], integrations=snap["integrations"]),
+                                {**OPTS, "max_gestures": 1})["scenarios"][0]["title"]
+
+
+async def test_fetch_flows_reads_only_flows(hass, aioclient_mock):
+    aioclient_mock.get("http://nr.local:1880/flows", json=FLOWS)
+    assert await async_fetch_flows(hass, "http://nr.local:1880/") == FLOWS
+    assert [m for m, *_ in aioclient_mock.mock_calls] == ["GET"]
+
+
+async def test_fetch_flows_with_login_revokes_token(hass, aioclient_mock):
+    aioclient_mock.post("http://nr.local:1880/auth/token", json={"access_token": "tok"})
+    aioclient_mock.get("http://nr.local:1880/flows", json=FLOWS)
+    aioclient_mock.post("http://nr.local:1880/auth/revoke", json={})
+    assert await async_fetch_flows(hass, "http://nr.local:1880", "me", "pw") == FLOWS
+    calls = [(m, str(u)) for m, u, *_ in aioclient_mock.mock_calls]
+    assert calls[0][1].endswith("/auth/token") and calls[-1][1].endswith("/auth/revoke")
+    assert aioclient_mock.mock_calls[1][3]["Authorization"] == "Bearer tok"
+
+
+@pytest.mark.parametrize("status,reason", [(401, "login"), (403, "login"), (500, "status")])
+async def test_fetch_flows_errors(hass, aioclient_mock, status, reason):
+    aioclient_mock.get("http://nr.local:1880/flows", status=status)
+    with pytest.raises(NodeRedError) as err:
+        await async_fetch_flows(hass, "http://nr.local:1880")
+    assert err.value.reason == reason
+
+
+async def test_fetch_flows_unreachable_and_bad_answer(hass, aioclient_mock):
+    aioclient_mock.get("http://nr.local:1880/flows", exc=OSError("down"))
+    with pytest.raises(NodeRedError) as err:
+        await async_fetch_flows(hass, "http://nr.local:1880")
+    assert err.value.reason == "unreachable"
+    aioclient_mock.clear_requests()
+    aioclient_mock.get("http://nr.local:1880/flows", text="<html>")
+    with pytest.raises(NodeRedError) as err:
+        await async_fetch_flows(hass, "http://nr.local:1880")
+    assert err.value.reason == "format"
+
+
+async def test_options_step_checks_and_keeps_credentials_out_of_export(hass, aioclient_mock):
+    assert await async_setup_component(hass, "http", {})
+    entry = MockConfigEntry(domain=DOMAIN, data={}, options={"objects": [{"id": "router", "name": "R", "kind": "router"}],
+                                                             "ha_link": "router", "wifi": "router"})
+    entry.add_to_hass(hass)
+    aioclient_mock.get("http://nr.local:1880/flows", json=FLOWS)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "nodered"})
+    assert result["step_id"] == "nodered"
+    bad = await hass.config_entries.options.async_configure(result["flow_id"], {"nodered_url": "http://u:p@nr.local"})
+    assert bad["errors"] == {"nodered_url": "invalid_url"}
+    done = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"nodered_url": "http://nr.local:1880/", "nodered_user": "", "nodered_password": ""})
+    assert done["type"] == data_entry_flow.FlowResultType.CREATE_ENTRY
+    assert entry.options["nodered_url"] == "http://nr.local:1880"
+    # the exported settings carry no Node-RED address or password
+    from custom_components.home_flow_explorer.const import TRANSFER_KEYS
+    assert not any(k.startswith("nodered") for k in TRANSFER_KEYS)
+    # an empty address turns the reading off
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "nodered"})
+    off = await hass.config_entries.options.async_configure(result["flow_id"], {"nodered_url": ""})
+    assert off["type"] == data_entry_flow.FlowResultType.CREATE_ENTRY and "nodered_url" not in entry.options
+
+
+async def test_options_step_reports_unreachable(hass, aioclient_mock):
+    assert await async_setup_component(hass, "http", {})
+    entry = MockConfigEntry(domain=DOMAIN, data={}, options={"objects": [{"id": "router", "name": "R", "kind": "router"}]})
+    entry.add_to_hass(hass)
+    aioclient_mock.get("http://nr.local:1880/flows", exc=OSError("down"))
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "nodered"})
+    res = await hass.config_entries.options.async_configure(result["flow_id"], {"nodered_url": "http://nr.local:1880"})
+    assert res["errors"] == {"base": "nodered_unreachable"}
+
+
+async def test_export_includes_node_red_and_caches_the_read(hass, aioclient_mock):
+    assert await async_setup_component(hass, "http", {})
+    entry = MockConfigEntry(domain=DOMAIN, data={}, options={
+        "objects": [{"id": "router", "name": "R", "kind": "router"}], "ha_link": "router", "wifi": "router",
+        "nodered_url": "http://nr.local:1880"})
+    entry.add_to_hass(hass)
+    aioclient_mock.get("http://nr.local:1880/flows", json=FLOWS)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    out = await hass.services.async_call(DOMAIN, "export", {}, blocking=True, return_response=True)
+    assert any(s["group"] == "nodered" for s in out["scenarios"])
+    assert any(n["id"] == "nodered" for n in out["nodes"])
+    assert aioclient_mock.call_count == 1  # the sensors and the export share one read

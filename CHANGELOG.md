@@ -1,5 +1,23 @@
 # Changelog
 
+## 2.3.0
+
+Node-RED flows, and more about where the map's content comes from.
+
+New:
+
+- Node-RED flows. Set the address of Node-RED's admin API in Configure (and a login if it asks for one) and every chain of wired nodes becomes a flow, grouped by tab: state changes and events from Home Assistant, MQTT, webhooks and HTTP endpoints as triggers, service calls, events, MQTT and HTTP requests as actions. Node-RED appears on the map next to Home Assistant. The password stays out of the exported settings.
+- Function nodes are shown as "logic not analysed" instead of being ignored. The README explains why and what that means.
+- Calls from Node-RED to outside hosts are listed in "What leaves the house" (host only, never the path or query).
+- Every node says where it comes from: read from Home Assistant, read from Node-RED, added by hand or worked out by the map.
+- Integration nodes list their devices when you tap them, and say when a device is also registered in a second integration.
+- A list of webhooks under "What leaves the house": who registered each one and who can reach it. Only the first four characters of an id are shown.
+- The everyday flows now start from devices that your automations and Node-RED flows use, so the example is one you recognise.
+
+Changes:
+
+- The integration's audit now allows one network connection, from `nodered.py` to the address in the options. Any other module that touches the network fails it.
+
 ## 2.2.1
 
 The README now installs from the Marketplace instead of as a custom repository, and the repository has an OpenSSF Scorecard check with a badge. No functional changes.

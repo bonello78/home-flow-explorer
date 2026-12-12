@@ -226,6 +226,42 @@ T = {
         "addon_sub": "add-on", "backup_sub": "backup",
         "an_items": {"base": "installazione", "usage": "integrazioni usate", "statistics": "numeri del sistema",
                      "diagnostics": "errori", "snapshots": "dati dei dispositivi"},
+        # Node-RED
+        "nr_sub": "flussi", "nr_info": "Node-RED: letti {chains} flussi in {tabs} schede. I nodi function ({logic}) contengono JavaScript che non viene analizzato: compaiono come logica non analizzata.",
+        "nr_info_err": "Node-RED è configurato ma non si riesce a leggere: {reason}.",
+        "nr_info_app": "Node-RED, un'app del Supervisor: gira sulla stessa macchina di Home Assistant.",
+        "nr_info_remote": "Node-RED, letto dall'indirizzo impostato nelle Opzioni.",
+        "nr_err": {"unreachable": "indirizzo non raggiungibile", "login": "utente o password non accettati",
+                   "status": "risposta inattesa dal server", "format": "risposta non riconosciuta"},
+        "nr_title": "Node-RED · {tab} · {name}", "nr_group": "Node-RED",
+        "nr_summary": "Scheda {tab}: {nt} trigger e {na} azioni{logic}.",
+        "nr_summary_logic": " (logica non analizzata: {k} nodi function)",
+        "nr_s_state": "{name} cambia stato", "nr_t_state": "Home Assistant manda il cambio di stato a Node-RED, collegato via websocket.",
+        "nr_s_pattern": "Cambia un'entità che corrisponde a {pattern}",
+        "nr_s_any": "Cambia un'entità", "nr_s_event": "Scatta l'evento {name}",
+        "nr_t_event": "Home Assistant gira l'evento a Node-RED.",
+        "nr_s_mqtt": "Arriva un messaggio su {topic}", "nr_t_mqtt": "Il broker lo consegna a Node-RED, iscritto al topic.",
+        "nr_s_http_in": "Qualcuno chiama {path}", "nr_t_http_in": "Node-RED risponde su un suo endpoint HTTP.",
+        "nr_s_webhook": "Arriva un webhook", "nr_t_webhook": "Home Assistant riceve la chiamata e la gira a Node-RED.",
+        "nr_s_inject": "Il flusso parte da solo", "nr_t_inject": "Lo avvia un timer o un pulsante dentro Node-RED.",
+        "nr_s_run": "Node-RED esegue il flusso", "nr_t_run": "{n} nodi nella scheda {tab}.",
+        "nr_t_logic": "{n} nodi nella scheda {tab}. {k} sono nodi function: JavaScript non analizzato, quello che fanno non è sulla mappa.",
+        "nr_s_logic": "Logica non analizzata",
+        "nr_s_service": "Comanda {name}", "nr_t_service": "Node-RED chiede a Home Assistant di eseguire il servizio.",
+        "nr_s_service_other": "Chiama {service}", "nr_s_service_dyn": "Chiama un servizio scelto a runtime",
+        "nr_s_event_out": "Lancia l'evento {name}", "nr_t_event_out": "Node-RED manda l'evento a Home Assistant.",
+        "nr_s_mqtt_out": "Pubblica su {topic}", "nr_t_mqtt_out": "Node-RED pubblica direttamente sul broker, senza passare da Home Assistant.",
+        "nr_s_http": "Chiama {host}", "nr_t_http": "Node-RED manda una richiesta HTTP fuori casa.",
+        "nr_s_http_dyn": "Chiama un indirizzo costruito a runtime",
+        "nr_t_http_dyn": "L'indirizzo si decide mentre il flusso gira, quindi non si sa dove vada.",
+        "f_nr_http": "Il flusso Node-RED \"{tab}\" chiama {host}: quello che porta la richiesta esce di casa.",
+        "k_flow": "Flusso", "k_nodes": "Nodi", "k_logic": "Logica non analizzata", "k_method": "Metodo",
+        "k_host": "Host", "k_path": "Percorso", "k_event": "Evento",
+        "shared_info": "{n} di questi compaiono anche in un'altra integrazione: {examples}.",
+        "wh_title": "Webhook", "wh_cloud": "raggiungibile da internet tramite Nabu Casa",
+        "wh_local": "solo dalla rete di casa", "wh_open": "raggiungibile ovunque arrivi Home Assistant",
+        "wh_nodered": "endpoint di Node-RED, sull'indirizzo di Node-RED",
+        "wh_src_auto": "Automazione {name}", "wh_src_node": "Node-RED · {tab}", "wh_src_other": "Registrato da {name}",
     },
     "en": {
         "title": "How messages travel in our home",
@@ -367,6 +403,42 @@ T = {
         "addon_sub": "add-on", "backup_sub": "backup",
         "an_items": {"base": "installation", "usage": "integrations in use", "statistics": "system figures",
                      "diagnostics": "errors", "snapshots": "device data"},
+        # Node-RED
+        "nr_sub": "flows", "nr_info": "Node-RED: {chains} flows read from {tabs} tabs. Function nodes ({logic}) hold JavaScript that is not analysed: they show up as logic not analysed.",
+        "nr_info_err": "Node-RED is set up but could not be read: {reason}.",
+        "nr_info_app": "Node-RED, a Supervisor app: it runs on the same machine as Home Assistant.",
+        "nr_info_remote": "Node-RED, read from the address set in Options.",
+        "nr_err": {"unreachable": "the address could not be reached", "login": "the user name or password was not accepted",
+                   "status": "unexpected answer from the server", "format": "the answer was not recognised"},
+        "nr_title": "Node-RED · {tab} · {name}", "nr_group": "Node-RED",
+        "nr_summary": "Tab {tab}: {nt} triggers and {na} actions{logic}.",
+        "nr_summary_logic": " (logic not analysed: {k} function nodes)",
+        "nr_s_state": "{name} changes state", "nr_t_state": "Home Assistant sends the state change to Node-RED, which is connected over the websocket.",
+        "nr_s_pattern": "An entity matching {pattern} changes",
+        "nr_s_any": "An entity changes", "nr_s_event": "Event {name} fires",
+        "nr_t_event": "Home Assistant passes the event to Node-RED.",
+        "nr_s_mqtt": "A message arrives on {topic}", "nr_t_mqtt": "The broker delivers it to Node-RED, which is subscribed to the topic.",
+        "nr_s_http_in": "Something calls {path}", "nr_t_http_in": "Node-RED answers on its own HTTP endpoint.",
+        "nr_s_webhook": "A webhook arrives", "nr_t_webhook": "Home Assistant receives the call and passes it to Node-RED.",
+        "nr_s_inject": "The flow starts by itself", "nr_t_inject": "A timer or a button inside Node-RED starts it.",
+        "nr_s_run": "Node-RED runs the flow", "nr_t_run": "{n} nodes in the {tab} tab.",
+        "nr_t_logic": "{n} nodes in the {tab} tab. {k} are function nodes: JavaScript that is not analysed, so what it does is not on the map.",
+        "nr_s_logic": "Logic not analysed",
+        "nr_s_service": "Commands {name}", "nr_t_service": "Node-RED asks Home Assistant to run the service.",
+        "nr_s_service_other": "Calls {service}", "nr_s_service_dyn": "Calls a service chosen at run time",
+        "nr_s_event_out": "Fires event {name}", "nr_t_event_out": "Node-RED sends the event to Home Assistant.",
+        "nr_s_mqtt_out": "Publishes on {topic}", "nr_t_mqtt_out": "Node-RED publishes straight to the broker, without going through Home Assistant.",
+        "nr_s_http": "Calls {host}", "nr_t_http": "Node-RED sends an HTTP request out of the house.",
+        "nr_s_http_dyn": "Calls an address built at run time",
+        "nr_t_http_dyn": "The address is decided while the flow runs, so there is no telling where it goes.",
+        "f_nr_http": "The Node-RED flow \"{tab}\" calls {host}: whatever the request carries leaves the house.",
+        "k_flow": "Flow", "k_nodes": "Nodes", "k_logic": "Logic not analysed", "k_method": "Method",
+        "k_host": "Host", "k_path": "Path", "k_event": "Event",
+        "shared_info": "{n} of them also appear in another integration: {examples}.",
+        "wh_title": "Webhooks", "wh_cloud": "reachable from the internet through Nabu Casa",
+        "wh_local": "home network only", "wh_open": "reachable wherever Home Assistant is reachable",
+        "wh_nodered": "Node-RED endpoint, on the Node-RED address",
+        "wh_src_auto": "Automation {name}", "wh_src_node": "Node-RED · {tab}", "wh_src_other": "Registered by {name}",
     },
 }
 
@@ -532,7 +604,7 @@ def build(snap: dict, opts: dict) -> dict:
     # ---------------- infrastructure ----------------
     objects: list[dict] = list(opts.get(CONF_OBJECTS) or [])
     if not any(o.get("kind") == "router" for o in objects):
-        objects.insert(0, {"id": "router", "name": t["router"], "kind": "router"})
+        objects.insert(0, {"id": "router", "name": t["router"], "kind": "router", "auto": True})
     boxes: list[dict] = [{"id": "ha_host", "label": opts.get(CONF_HOST_LABEL) or snap.get("host_label") or t["host"]}]
     # router first among net nodes: the card lays the first net node out as the router
     objects.sort(key=lambda o: 0 if o.get("kind") == "router" else 1)
@@ -550,7 +622,7 @@ def build(snap: dict, opts: dict) -> dict:
             extra["box"] = f"box_{o['id']}"
             obj_box[o["id"]] = extra["box"]
         g.node(o["id"], name=_short(o.get("name") or o["id"], 18), sub=_short(o.get("address") or "", 16),
-               zone=zone, info=o.get("info") or "", **extra)
+               zone=zone, info=o.get("info") or "", origin="auto" if o.get("auto") else "manual", **extra)
     g.node("ha", name=t["ha"], sub=_short(snap.get("ha_address") or "", 16), zone="server", box="ha_host", info=t["ha_info"])
     ha_link = opts.get(CONF_HA_LINK) or router_id
     if ha_link not in g.nodes:
@@ -671,19 +743,19 @@ def build(snap: dict, opts: dict) -> dict:
         g.edge("ha", "mqtt", "internal")
     zig_hub: dict[str, str] = {}
     if "zigbee2mqtt" in groups:
-        g.node("z2m", name=t["z2m"], sub=t["z2m_sub"], zone="server", box="ha_host", info=t["z2m_info"])
+        g.node("z2m", name=t["z2m"], sub=t["z2m_sub"], zone="server", box="ha_host", info=t["z2m_info"], origin="auto")
         g.edge("mqtt", "z2m", "internal")
-        g.node("coord", name=t["coord"], sub=t["coord_sub"], zone="server", box="ha_host", info=t["coord_info"])
+        g.node("coord", name=t["coord"], sub=t["coord_sub"], zone="server", box="ha_host", info=t["coord_info"], origin="auto")
         g.edge("z2m", "coord", "internal")
         zig_hub["zigbee2mqtt"] = "coord"
     for tech, label in (("zha", "coord"), ("deconz", "coord")):
         if tech in groups:
             nid = "coord_" + tech
-            g.node(nid, name=t["coord"], sub=t["coord_sub"], zone="server", box="ha_host", info=t["coord_info"])
+            g.node(nid, name=t["coord"], sub=t["coord_sub"], zone="server", box="ha_host", info=t["coord_info"], origin="auto")
             g.edge("ha", nid, "internal")
             zig_hub[tech] = nid
     if "zwave" in groups:
-        g.node("zw", name=t["zw_coord"], sub=t["zw_sub"], zone="server", box="ha_host", info=t["zw_info"])
+        g.node("zw", name=t["zw_coord"], sub=t["zw_sub"], zone="server", box="ha_host", info=t["zw_info"], origin="auto")
         g.edge("ha", "zw", "internal")
         zig_hub["zwave"] = "zw"
     apps = [a for a in snap.get("apps") or [] if a.get("started", True)]
@@ -701,8 +773,28 @@ def build(snap: dict, opts: dict) -> dict:
         g.edge("ha", nid, "internal")
         if a["name"] == "Node-RED" and "mqtt" in g.nodes:
             g.edge("mqtt", nid, "internal")
+    nr = snap.get("nodered")  # None when no address is set
+    nr_ok = bool(nr) and "error" not in nr
+    nr_id = "app_node_red" if "app_node_red" in g.nodes else None
+    if nr is not None:
+        if nr_ok:
+            nr_text = t["nr_info"].format(chains=len(nr["chains"]), tabs=nr["tabs"], logic=nr.get("unanalysed", 0))
+        else:
+            nr_text = t["nr_info_err"].format(reason=t["nr_err"].get(nr.get("error"), nr.get("error")))
+        if nr_id is None:
+            boxes.append({"id": "box_nodered", "label": "Node-RED"})
+            g.node("nodered", name="Node-RED", sub=t["nr_sub"], zone="server", box="box_nodered",
+                   info=f"{t['nr_info_remote']} {nr_text}", origin="nodered" if nr_ok else "manual")
+            g.edge("nodered", "ha", "cable")
+            nr_id = "nodered"
+        else:
+            g.nodes[nr_id]["info"] = f"{t['nr_info_app']} {nr_text}"
+            if nr_ok:
+                g.nodes[nr_id]["origin"] = "nodered"
+    nr_chains = nr["chains"] if nr_ok else []
+
     if "matter" in groups:
-        g.node("matter_srv", name=t["matter"], sub=t["matter_sub"], zone="server", box="ha_host", info=t["matter_info"])
+        g.node("matter_srv", name=t["matter"], sub=t["matter_sub"], zone="server", box="ha_host", info=t["matter_info"], origin="auto")
         g.edge("ha", "matter_srv", "internal")
 
     # ---------------- cloud nodes ----------------
@@ -715,10 +807,10 @@ def build(snap: dict, opts: dict) -> dict:
         apple = any("apple" in m for m in mans)
         other = any(m and "apple" not in m for m in mans)
         sub = t["push_both"] if apple and other else (t["push_apns"] if apple else t["push_fcm"])
-        g.node("push", name=t["push"], sub=sub, zone="cloud", info=t["push_info"])
+        g.node("push", name=t["push"], sub=sub, zone="cloud", info=t["push_info"], origin="auto")
         g.edge("push", router_id, "internet")
         if has_nabu:
-            g.node("away", name=t["away"], sub=t["away_sub"], zone="cloud", info=t["away_info"])
+            g.node("away", name=t["away"], sub=t["away_sub"], zone="cloud", info=t["away_info"], origin="auto")
             g.edge("away", "nabu", "internet")
             g.edge("push", "away", "internet")
 
@@ -739,8 +831,25 @@ def build(snap: dict, opts: dict) -> dict:
         info_txt = (t["others_info"].format(n=n, names=", ".join(grp["members"])) if tech == "altri" else
                     t["group_info"].format(n=n, name=iname(dom) if tech not in TECH_NAMES else TECH_NAMES[tech],
                                            iot=t["iot"].get(iot(dom), iot(dom)), examples=", ".join(names)))
-        g.node(nid, name=_short(display, 12), sub=f"×{n}", zone="device",
-               info=info_txt)
+        members = []
+        for d in grp["devices"]:
+            m = {"name": d.get("name") or d.get("model") or "?"}
+            also = [iname(x) for x in d.get("domains") or [] if x != d.get("domain") and x not in IGNORE_DOMAINS
+                    and x not in excluded]
+            if also:
+                m["also"] = also
+            if tech == "altri":
+                m["from"] = iname(d["domain"])
+            members.append(m)
+        members += [{"name": e.get("name") or e["entity_id"]} for e in grp.get("loose", [])]
+        members.sort(key=lambda m: m["name"].lower())
+        shared = [m for m in members if m.get("also")]
+        if shared:
+            info_txt += " " + t["shared_info"].format(
+                n=len(shared), examples=", ".join(f"{m['name']} ({', '.join(m['also'])})" for m in shared[:3]))
+        g.node(nid, name=_short(display, 12), sub=f"×{n}", zone="device", info=info_txt,
+               members=members[:60], members_more=max(0, len(members) - 60), shared=len(shared),
+               origin="auto" if tech == "altri" else "ha")
         if tech in zig_hub:
             g.edge(zig_hub[tech], nid, "zigbee")
         else:
@@ -748,7 +857,7 @@ def build(snap: dict, opts: dict) -> dict:
         cloud = cloud_of(grp)
         if cloud and tech not in ZIGBEE_TECH:
             g.node(cloud, name=_short(SHORT_NAMES.get(dom) or iname(dom), 12), sub=t["cloud_sub"], zone="cloud",
-                   info=t["cloud_info"].format(name=iname(dom)))
+                   info=t["cloud_info"].format(name=iname(dom)), origin="auto")
             g.edge(cloud, router_id, "internet")
             grp["cloud"] = cloud
         grp["display"] = display
@@ -836,15 +945,27 @@ def build(snap: dict, opts: dict) -> dict:
             return []
         return [[t["k_integration"], iname(grp["domain"])], [t["k_class"], t["iot"].get(iot(grp["domain"]), "")]]
 
+    # entities that automations and Node-RED flows actually use: the examples start from those
+    used_ents: set[str] = set()
+    for a in snap.get("automations", []):
+        r = _analyze(a.get("config") or {})
+        used_ents.update(r["trigger_entities"])
+        for _svc, eids, _dids in r["actions"]:
+            used_ents.update(eids)
+    for ch in nr_chains:
+        for det in ch["triggers"] + ch["actions"]:
+            used_ents.update(det.get("entities") or [])
+
     def example_entity(grp: dict, domain: str) -> tuple[str, str] | None:
+        found: list[tuple[str, str]] = []
         for d in grp["devices"]:
             for e in ents_by_dev.get(d["id"], []):
                 if e["entity_id"].startswith(domain + ".") and not e.get("entity_category"):
-                    return e["entity_id"], d.get("name") or e["entity_id"]
+                    found.append((e["entity_id"], d.get("name") or e["entity_id"]))
         for e in grp.get("loose", []):
             if e["entity_id"].startswith(domain + "."):
-                return e["entity_id"], e.get("name") or e["entity_id"].split(".", 1)[1].replace("_", " ")
-        return None
+                found.append((e["entity_id"], e.get("name") or e["entity_id"].split(".", 1)[1].replace("_", " ")))
+        return next((f for f in found if f[0] in used_ents), found[0] if found else None)
 
     def service_for(domain: str) -> str:
         return {"cover": "cover.open_cover", "climate": "climate.set_temperature", "lock": "lock.unlock",
@@ -1071,6 +1192,131 @@ def build(snap: dict, opts: dict) -> dict:
                           "offline": t["a_off_cloud"].format(cloud=", ".join(out_clouds)) if out_clouds else t["a_off_local"],
                           "steps": steps})
 
+    # ---------------- Node-RED: one chain, one scenario ----------------
+    nr_hosts: list[tuple[str, str, str]] = []  # (node, host, tab) for the security list
+    if nr_ok and nr_chains:
+        max_n = int(opts.get(CONF_MAX_AUTOMATIONS, DEFAULT_MAX_AUTOMATIONS))
+
+        def nr_mapped(ch: dict) -> int:
+            return sum(1 for det in ch["triggers"] + ch["actions"] for e in det.get("entities") or [] if ent_group(e))
+
+        picked_chains = sorted(enumerate(nr_chains),
+                               key=lambda x: (-(2 * nr_mapped(x[1]) + len(x[1]["actions"]) + len(x[1]["triggers"])), x[0]))[:max_n]
+        for idx, ch in sorted(picked_chains, key=lambda x: x[0]):
+            tab = ch["tab"]
+            steps, out_names = [], []
+            flow_row = [t["k_flow"], tab]
+
+            def to_nr_from(gp: dict | None) -> list[str]:
+                return (from_device(gp) if gp else ["ha"])[:-1] + g.via("ha", nr_id)
+
+            if not ch["triggers"]:
+                steps.append({"title": t["nr_s_inject"], "path": [nr_id], "text": t["nr_t_inject"], "data": [flow_row]})
+            for tr in ch["triggers"][:2]:
+                kind = tr["kind"]
+                ents = tr.get("entities") or []
+                if kind == "ha_state":
+                    gp = next((ent_group(e) for e in ents if ent_group(e)), None)
+                    if ents:
+                        title = t["nr_s_state"].format(name=_short(ent_label(ents[0]), 30))
+                    elif tr.get("pattern"):
+                        title = t["nr_s_pattern"].format(pattern=_short(tr["pattern"], 30))
+                    else:
+                        title = t["nr_s_any"]
+                    st = {"title": title, "path": to_nr_from(gp), "text": t["nr_t_state"],
+                          "data": [[t["k_trigger"], "state"]] + ([[t["k_entity"], ents[0]]] if ents else []) + [flow_row]}
+                    if gp and gp.get("cloud"):
+                        st["out"] = True
+                        out_names.append(cloud_name(gp))
+                elif kind == "ha_event":
+                    st = {"title": t["nr_s_event"].format(name=_short(tr.get("event") or "?", 30)),
+                          "path": g.via("ha", nr_id), "text": t["nr_t_event"],
+                          "data": [[t["k_trigger"], "event"], [t["k_event"], tr.get("event") or "?"], flow_row]}
+                elif kind == "ha_webhook":
+                    st = {"title": t["nr_s_webhook"], "path": g.via("ha", nr_id), "text": t["nr_t_webhook"],
+                          "data": [[t["k_trigger"], "webhook"], flow_row]}
+                elif kind == "mqtt_in":
+                    if "mqtt" in g.nodes:
+                        g.edge("mqtt", nr_id, "internal" if g.nodes[nr_id].get("box") == "ha_host" else "cable")
+                    st = {"title": t["nr_s_mqtt"].format(topic=_short(tr.get("topic") or "?", 30)),
+                          "path": g.via("mqtt", nr_id) if "mqtt" in g.nodes else [nr_id], "text": t["nr_t_mqtt"],
+                          "data": [[t["k_trigger"], "mqtt"], [t["k_topic"], tr.get("topic") or "?"], flow_row]}
+                elif kind == "http_in":
+                    st = {"title": t["nr_s_http_in"].format(path=_short(tr.get("path") or "?", 30)), "path": [nr_id],
+                          "text": t["nr_t_http_in"],
+                          "data": [[t["k_trigger"], "http"], [t["k_path"], tr.get("path") or "?"]]
+                                  + ([[t["k_method"], tr["method"]]] if tr.get("method") else []) + [flow_row]}
+                else:
+                    st = {"title": t["nr_s_inject"], "path": [nr_id], "text": t["nr_t_inject"], "data": [flow_row]}
+                steps.append(st)
+            logic = ch.get("unanalysed", 0)
+            steps.append({"title": t["nr_s_run"], "path": [nr_id],
+                          "text": (t["nr_t_logic"] if logic else t["nr_t_run"]).format(n=ch["nodes"], tab=tab, k=logic),
+                          "data": [flow_row, [t["k_nodes"], str(ch["nodes"])]] + ([[t["k_logic"], str(logic)]] if logic else [])})
+            seen_act: set[tuple] = set()
+            for ac in ch["actions"]:
+                kind = ac["kind"]
+                key = (kind, ac.get("service") or ac.get("topic") or ac.get("host") or ac.get("event"),
+                       tuple(ac.get("entities") or ()))
+                if key in seen_act or len(seen_act) >= 3:
+                    continue
+                seen_act.add(key)
+                ents = ac.get("entities") or []
+                if kind == "ha_service":
+                    gp = next((ent_group(e) for e in ents if ent_group(e)), None)
+                    if gp:
+                        eid = next(e for e in ents if ent_group(e))
+                        st = {"title": t["nr_s_service"].format(name=_short(ent_label(eid), 30)),
+                              "path": g.via(nr_id, "ha") + to_device(gp)[1:],
+                              "text": t["a_t_act_cloud"].format(cloud=cloud_name(gp)) if gp.get("cloud") else t["nr_t_service"],
+                              "data": [[t["k_service"], ac["service"]], [t["k_entity"], eid]]}
+                        if gp.get("cloud"):
+                            st["out"] = True
+                            out_names.append(cloud_name(gp))
+                    elif ac.get("service"):
+                        st = {"title": t["nr_s_service_other"].format(service=ac["service"]), "path": g.via(nr_id, "ha"),
+                              "text": t["nr_t_service"],
+                              "data": [[t["k_service"], ac["service"]]] + ([[t["k_entity"], ents[0]]] if ents else [])}
+                    else:
+                        st = {"title": t["nr_s_service_dyn"], "path": g.via(nr_id, "ha"), "text": t["nr_t_service"]}
+                elif kind == "ha_event_out":
+                    st = {"title": t["nr_s_event_out"].format(name=_short(ac.get("event") or "?", 30)),
+                          "path": g.via(nr_id, "ha"), "text": t["nr_t_event_out"],
+                          "data": [[t["k_event"], ac.get("event") or "?"]]}
+                elif kind == "mqtt_out":
+                    if "mqtt" in g.nodes:
+                        g.edge("mqtt", nr_id, "internal" if g.nodes[nr_id].get("box") == "ha_host" else "cable")
+                    st = {"title": t["nr_s_mqtt_out"].format(topic=_short(ac.get("topic") or "?", 30)),
+                          "path": g.via(nr_id, "mqtt") if "mqtt" in g.nodes else g.via(nr_id, "ha"),
+                          "text": t["nr_t_mqtt_out"], "data": [[t["k_topic"], ac.get("topic") or "?"]]}
+                else:  # http_out
+                    host = ac.get("host")
+                    if host:
+                        hid = "nr_ext_" + _slug(host)
+                        g.node(hid, name=_short(host, 14), sub=t["nr_sub"], zone="cloud", origin="nodered",
+                               info=t["f_nr_http"].format(tab=tab, host=host))
+                        g.edge(hid, router_id, "internet")
+                        nr_hosts.append((hid, host, tab))
+                        out_names.append(host)
+                        st = {"title": t["nr_s_http"].format(host=_short(host, 30)), "path": g.via(nr_id, hid), "out": True,
+                              "text": t["nr_t_http"], "data": [[t["k_host"], host]] + ([[t["k_method"], ac["method"]]] if ac.get("method") else [])}
+                    else:
+                        st = {"title": t["nr_s_http_dyn"], "path": g.via(nr_id, router_id), "out": True,
+                              "text": t["nr_t_http_dyn"]}
+                steps.append(st)
+            first = ch["triggers"][0] if ch["triggers"] else {}
+            cname = (first.get("name") or (ent_label(first["entities"][0]) if first.get("entities") else "")
+                     or first.get("topic") or first.get("path") or first.get("event") or tab)
+            names = list(dict.fromkeys(out_names))
+            scenarios.append({
+                "id": f"n_{_slug(tab)}_{idx}", "group": "nodered",
+                "title": t["nr_title"].format(tab=_short(tab, 24), name=_short(cname, 36)),
+                "summary": t["nr_summary"].format(
+                    tab=tab, nt=len(ch["triggers"]), na=len(ch["actions"]),
+                    logic=t["nr_summary_logic"].format(k=logic) if logic else ""),
+                "offline": t["a_off_cloud"].format(cloud=", ".join(names)) if names else t["a_off_local"],
+                "steps": steps})
+
     # ---------------- security: what leaves the house ----------------
     ext = snap.get("external") or {}
     flows: list[dict] = []
@@ -1173,6 +1419,9 @@ def build(snap: dict, opts: dict) -> dict:
         g.edge(nid, router_id, "internet")
         add_flow("f_" + nid, nid, ad["name"], "info", [t["kinds"]["commands"]], [t["f_addon"].format(name=ad["name"])])
 
+    for nid, host, tab in nr_hosts:
+        add_flow(f"f_{nid}_{_hash(tab)}", nid, host, "info", [], [t["f_nr_http"].format(tab=tab, host=host)])
+
     url = ext.get("external_url") or ""
     if url and "nabu.casa" not in url and "ui.nabu" not in url:
         add_flow("f_external_url", router_id, url, "warn", [], [t["f_url"].format(url=url)])
@@ -1229,9 +1478,48 @@ def build(snap: dict, opts: dict) -> dict:
         sec_scen.append({"id": "s_offline", "group": "sicurezza", "title": t["sec_title_offline"],
                          "summary": t["sec_sum_offline"], "offline": t["sec_off_offline"], "steps": off})
     scenarios.extend(sec_scen)
+
+    # webhooks: who registered each one and who can reach it. Ids are secrets, so only the start is shown.
+    hook_items: list[dict] = []
+    cloud_ids = set(cl.get("cloudhook_ids") or [])
+    auto_hooks: dict[str, str] = {}
+    for a in snap.get("automations", []):
+        for wid in _webhook_ids(a.get("config") or {}):
+            auto_hooks[wid] = a.get("name") or a["entity_id"]
+    nr_hooks = {w["id"]: w["tab"] for w in (nr["webhooks"] if nr_ok else []) if w.get("id")}
+
+    def add_hook(wid: str, source: str, local_only: bool = False) -> None:
+        scope = "cloud" if wid in cloud_ids else ("local" if local_only else "open")
+        hook_items.append({"id": wid[:4] + "…", "source": source, "scope": scope, "label": t["wh_" + scope]})
+
+    registered = set()
+    for h in ext.get("webhooks") or []:
+        wid = h["id"]
+        registered.add(wid)
+        if wid in auto_hooks:
+            src = t["wh_src_auto"].format(name=auto_hooks[wid])
+        elif wid in nr_hooks:
+            src = t["wh_src_node"].format(tab=nr_hooks[wid])
+        else:
+            src = t["wh_src_other"].format(name=h.get("name") or iname(h.get("domain") or "") or "?")
+        add_hook(wid, src, bool(h.get("local_only")))
+    for wid, name in auto_hooks.items():
+        if wid not in registered:
+            add_hook(wid, t["wh_src_auto"].format(name=name))
+    for wid, tab in nr_hooks.items():
+        if wid not in registered and wid not in auto_hooks:
+            add_hook(wid, t["wh_src_node"].format(tab=tab))
+    for w in (nr["webhooks"] if nr_ok else []):
+        if not w.get("id"):
+            hook_items.append({"id": w["path"], "source": t["wh_src_node"].format(tab=w["tab"]), "scope": "nodered",
+                               "label": t["wh_nodered"]})
+    scope_rank = {"cloud": 0, "open": 1, "nodered": 2, "local": 3}
+    hook_items.sort(key=lambda h: (scope_rank[h["scope"]], h["source"].lower()))
+
     flows.sort(key=lambda f: (-risk_rank[f["level"]], f["title"].lower()))
     security = {"flows": flows, "total": len(flows), "warn": sum(1 for f in flows if f["level"] == "warn"),
-                "labels": {"warn": t["lvl_warn"], "info": t["lvl_info"]}}
+                "labels": {"warn": t["lvl_warn"], "info": t["lvl_info"]},
+                "webhooks": {"title": t["wh_title"], "items": hook_items}}
 
     # keep only the nodes that matter: every group stays, unused clouds go
     used = {x for s in scenarios for st in s["steps"] for x in st["path"]}
@@ -1242,6 +1530,8 @@ def build(snap: dict, opts: dict) -> dict:
                 del g.nodes[nid]
     edges = [e for e in g.edges if e[0] in g.nodes and e[1] in g.nodes]
     node_list = list(g.nodes.values())
+    for n in node_list:
+        n.setdefault("origin", "ha")
     # order: cloud, net (router first), server, device
     zone_rank = {"cloud": 0, "net": 1, "server": 2, "device": 3}
     node_list.sort(key=lambda n: (zone_rank.get(n["zone"], 4), 0 if n["id"] == router_id else 1))
@@ -1259,6 +1549,17 @@ def build(snap: dict, opts: dict) -> dict:
         "scenarios": scenarios,
         "security": security,
     })
+
+
+def _webhook_ids(cfg: dict) -> list[str]:
+    """Webhook ids an automation listens on."""
+    out = []
+    for tr in _as_list(cfg.get("triggers", cfg.get("trigger"))):
+        if isinstance(tr, dict) and str(tr.get("trigger") or tr.get("platform") or "") == "webhook":
+            wid = tr.get("webhook_id")
+            if isinstance(wid, str) and wid and not _is_template(wid):
+                out.append(wid)
+    return out
 
 
 def _analyze(cfg: dict) -> dict:

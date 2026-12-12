@@ -1,7 +1,7 @@
 """Constants for Home Flow Explorer."""
 
 DOMAIN = "home_flow_explorer"
-VERSION = "2.2.1"
+VERSION = "2.3.0"
 
 URL_BASE = "/home_flow_explorer_static"
 CARD_FILE = "home-flow-explorer.js"
@@ -15,6 +15,9 @@ CONF_EXCLUDED = "excluded_integrations"
 CONF_MAX_AUTOMATIONS = "max_automations"
 CONF_MAX_GESTURES = "max_gestures"
 CONF_AUTOMATIONS = "automations"
+CONF_NODERED_URL = "nodered_url"
+CONF_NODERED_USER = "nodered_user"
+CONF_NODERED_PASSWORD = "nodered_password"
 
 DEFAULT_MAX_AUTOMATIONS = 6
 DEFAULT_MAX_GESTURES = 5
@@ -35,6 +38,7 @@ OBJECT_KINDS = {
 
 MEDIA = ["cable", "wifi", "zigbee", "internet", "internal"]
 
+# The Node-RED address and login are not in TRANSFER_KEYS: an export is meant to be pasted into a report, so it carries no credentials.
 # Settings that can be exported and imported (the map's own configuration, nothing read from Home Assistant).
 TRANSFER_KEYS = (CONF_LANGUAGE, CONF_OBJECTS, CONF_HA_LINK, CONF_WIFI, CONF_HOST_LABEL, CONF_EXCLUDED,
                  CONF_MAX_AUTOMATIONS, CONF_MAX_GESTURES, CONF_AUTOMATIONS)

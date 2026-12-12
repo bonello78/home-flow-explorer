@@ -8,11 +8,44 @@ from typing import Any
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.loader import async_get_integrations
+from homeassistant.util import dt as dt_util
+
+from .const import CONF_NODERED_PASSWORD, CONF_NODERED_URL, CONF_NODERED_USER, DOMAIN
+from .nodered import NodeRedError, async_fetch_flows, parse_flows
 
 _LOGGER = logging.getLogger(__name__)
 
 
-async def async_snapshot(hass: HomeAssistant) -> dict[str, Any]:
+NODERED_CACHE_SECONDS = 60
+
+
+async def async_nodered(hass: HomeAssistant, opts: dict[str, Any]) -> dict[str, Any] | None:
+    """Node-RED chains, or None when no address is set. A failure comes back as {"error": reason}.
+
+    The result is kept for a minute: the map and the sensors can ask in quick succession.
+    """
+    url = (opts.get(CONF_NODERED_URL) or "").strip()
+    if not url:
+        return None
+    key = (url, opts.get(CONF_NODERED_USER) or "")
+    cache = hass.data.setdefault(f"{DOMAIN}_nodered", {})
+    hit = cache.get("hit")
+    now = dt_util.utcnow()
+    if hit and hit[0] == key and (now - hit[1]).total_seconds() < NODERED_CACHE_SECONDS:
+        return hit[2]
+    try:
+        raw = await async_fetch_flows(hass, url, opts.get(CONF_NODERED_USER) or "", opts.get(CONF_NODERED_PASSWORD) or "")
+        result: dict[str, Any] = parse_flows(raw)
+    except NodeRedError as err:
+        result = {"error": err.reason}
+    except Exception:  # noqa: BLE001 - a flow the parser did not expect must not break the map
+        _LOGGER.debug("Node-RED flows not readable", exc_info=True)
+        result = {"error": "format"}
+    cache["hit"] = (key, now, result)
+    return result
+
+
+async def async_snapshot(hass: HomeAssistant, opts: dict[str, Any] | None = None) -> dict[str, Any]:
     """Return devices, entities, integrations and automations as plain data."""
     dev_reg = dr.async_get(hass)
     ent_reg = er.async_get(hass)
@@ -52,6 +85,7 @@ async def async_snapshot(hass: HomeAssistant) -> dict[str, Any]:
             "entry_type": d.entry_type.value if d.entry_type else None,
             "disabled": d.disabled_by is not None,
             "area": d.area_id,
+            "domains": sorted({entry_domain[i] for i in (getattr(d, "config_entries", None) or ()) if i in entry_domain}),
         })
 
     entities = []
@@ -91,6 +125,7 @@ async def async_snapshot(hass: HomeAssistant) -> dict[str, Any]:
         "devices": devices,
         "entities": entities,
         "automations": automations,
+        "nodered": await async_nodered(hass, opts or {}),
     }
 
 
@@ -196,7 +231,7 @@ def _external(hass: HomeAssistant, entity_ids: list[str]) -> dict[str, Any]:
     Every read is guarded: these are other integrations' internals and change between versions.
     """
     out: dict[str, Any] = {"cloud": None, "exposed": {}, "backup_agents": [], "analytics": None,
-                           "addons": [], "external_url": None}
+                           "addons": [], "external_url": None, "webhooks": []}
     # Nabu Casa
     try:
         cloud = hass.data.get("cloud")
@@ -208,9 +243,20 @@ def _external(hass: HomeAssistant, entity_ids: list[str]) -> dict[str, Any]:
                 "alexa": bool(getattr(prefs, "alexa_enabled", False)),
                 "google": bool(getattr(prefs, "google_enabled", False)),
                 "cloudhooks": len(getattr(prefs, "cloudhooks", None) or {}),
+                "cloudhook_ids": [k for k in (getattr(prefs, "cloudhooks", None) or {}) if isinstance(k, str)],
             }
     except Exception:  # noqa: BLE001
         _LOGGER.debug("Nabu Casa preferences not readable", exc_info=True)
+    # webhooks registered in Home Assistant: id, who registered it, whether it is local only
+    try:
+        hooks = []
+        for wid, info in (hass.data.get("webhook") or {}).items():
+            if isinstance(wid, str) and isinstance(info, dict):
+                hooks.append({"id": wid, "domain": info.get("domain"), "name": info.get("name"),
+                              "local_only": bool(info.get("local_only"))})
+        out["webhooks"] = hooks
+    except Exception:  # noqa: BLE001
+        _LOGGER.debug("Webhooks not readable", exc_info=True)
     # entities exposed to voice assistants
     try:
         from homeassistant.components.homeassistant.exposed_entities import async_should_expose

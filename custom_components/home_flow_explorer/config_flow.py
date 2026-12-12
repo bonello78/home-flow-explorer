@@ -20,9 +20,11 @@ from homeassistant.helpers.selector import (
     SelectSelectorMode,
     TextSelector,
     TextSelectorConfig,
+    TextSelectorType,
 )
 
 from .collect import async_choices
+from .nodered import NodeRedError, async_fetch_flows, parse_flows, valid_url
 from .const import (
     CONF_AUTOMATIONS,
     CONF_EXCLUDED,
@@ -31,6 +33,9 @@ from .const import (
     CONF_LANGUAGE,
     CONF_MAX_AUTOMATIONS,
     CONF_MAX_GESTURES,
+    CONF_NODERED_PASSWORD,
+    CONF_NODERED_URL,
+    CONF_NODERED_USER,
     CONF_OBJECTS,
     CONF_WIFI,
     DEFAULT_MAX_AUTOMATIONS,
@@ -231,7 +236,7 @@ class HomeFlowExplorerOptionsFlow(OptionsFlow):
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         self._load()
-        return self.async_show_menu(step_id="init", menu_options=["add_object", "ha_switch", "edit_object", "remove_object", "settings", "transfer"])
+        return self.async_show_menu(step_id="init", menu_options=["add_object", "ha_switch", "edit_object", "remove_object", "settings", "nodered", "transfer"])
 
     def _object_schema(self, obj: dict | None = None) -> vol.Schema:
         obj = obj or {}
@@ -279,6 +284,38 @@ class HomeFlowExplorerOptionsFlow(OptionsFlow):
             vol.Required("connected_to", default=default_up): _select(uplinks or [("router", "Router")]),
         })
         return self.async_show_form(step_id="ha_switch", data_schema=schema)
+
+    async def async_step_nodered(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Where Node-RED's admin API is. Checked on submit; empty address turns the reading off."""
+        self._load()
+        errors: dict[str, str] = {}
+        cur = self._opts
+        url = cur.get(CONF_NODERED_URL) or ""
+        user = cur.get(CONF_NODERED_USER) or ""
+        if user_input is not None:
+            url = (user_input.get(CONF_NODERED_URL) or "").strip()
+            user = (user_input.get(CONF_NODERED_USER) or "").strip()
+            password = user_input.get(CONF_NODERED_PASSWORD) or ""
+            if not url:
+                for k in (CONF_NODERED_URL, CONF_NODERED_USER, CONF_NODERED_PASSWORD):
+                    self._opts.pop(k, None)
+                return self.async_create_entry(data=self._opts)
+            if not valid_url(url):
+                errors[CONF_NODERED_URL] = "invalid_url"
+            else:
+                try:
+                    parse_flows(await async_fetch_flows(self.hass, url, user, password))
+                except NodeRedError as err:
+                    errors["base"] = {"login": "nodered_login", "unreachable": "nodered_unreachable"}.get(err.reason, "nodered_unexpected")
+                if not errors:
+                    self._opts.update({CONF_NODERED_URL: url.rstrip("/"), CONF_NODERED_USER: user, CONF_NODERED_PASSWORD: password})
+                    return self.async_create_entry(data=self._opts)
+        schema = vol.Schema({
+            vol.Optional(CONF_NODERED_URL, default=url): TextSelector(TextSelectorConfig(type=TextSelectorType.URL)),
+            vol.Optional(CONF_NODERED_USER, default=user): TextSelector(),
+            vol.Optional(CONF_NODERED_PASSWORD, default=""): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
+        })
+        return self.async_show_form(step_id="nodered", data_schema=schema, errors=errors)
 
     async def async_step_transfer(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Export: copy the text. Import: replace it with settings exported earlier and save."""
