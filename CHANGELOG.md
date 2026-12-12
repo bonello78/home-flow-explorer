@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.2.1
+
+The README now installs from the Marketplace instead of as a custom repository, and the repository has an OpenSSF Scorecard check with a badge. No functional changes.
+
 ## 2.2.0
 
 This release also carries the fixes below, numbered 2.1.5 because they were ready first.

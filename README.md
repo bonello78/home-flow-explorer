@@ -7,6 +7,8 @@
 
 # Home Flow Explorer
 
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/bonello78/home-flow-explorer/badge)](https://scorecard.dev/viewer/?uri=github.com/bonello78/home-flow-explorer)
+
 A map of how messages actually travel through your smart home. Pick something that happens ("I turn on the floor lamp from the app", "the irrigation automation runs at 7") and a packet walks the path hop by hop: phone, Wi-Fi, Home Assistant, MQTT, Zigbee2MQTT, coordinator, device, or out to a vendor cloud and back. Each hop shows what is sent and whether it stays local or leaves the house.
 
 ![Home Flow Explorer](docs/screenshot.png)
@@ -27,8 +29,8 @@ The map rebuilds every time the card loads, so new devices and automations show 
 
 ### Marketplace / HACS
 
-1. **Settings → Marketplace** (HACS on 2026.10 and older) → add `https://github.com/bonello78/home-flow-explorer` as a custom repository of type **Integration**.
-2. Install **Home Flow Explorer** and restart Home Assistant.
+1. Open the **Marketplace** (HACS on 2026.10 and older), search for **Home Flow Explorer** and install it.
+2. Restart Home Assistant.
 3. **Settings → Devices & services → Add integration → Home Flow Explorer.**
 
 If you installed version 1 as a dashboard card, remove it first: the integration now ships the card.
