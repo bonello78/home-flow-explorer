@@ -101,6 +101,8 @@ What you can change from the card:
 
 To see the generated configuration, run the action `home_flow_explorer.export` from **Developer tools → Actions** with "return response" on.
 
+The export is masked by default, so you can paste it in a bug report. Names of devices, areas, entities, automations, your own objects, Node-RED tabs and nodes become `Device 3`, `Area 1` and so on, IP addresses become `192.0.2.x`, MAC addresses `02:00:00:00:…` and local host names `host-1.local`. The same real value always gets the same placeholder, so the map keeps its shape. Integration, manufacturer and model names stay. Look through the result before you post it anyway: free text you typed in the options (the "info" of an object, for instance) is not covered. Turn **Masked** off when you want the real configuration, for example to copy ids into the card's YAML.
+
 ### What gets generated
 
 - **Nodes.** Vendor clouds (from each integration's IoT class), Nabu Casa, the push service, your router and objects, the Home Assistant machine with MQTT, Zigbee2MQTT, the Zigbee or Z-Wave coordinator and the Matter server, and one node per integration that has devices. Small local integrations with a single device are grouped under "Others".

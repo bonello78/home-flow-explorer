@@ -1,1 +1,6 @@
-export: {}
+export:
+  fields:
+    masked:
+      default: true
+      selector:
+        boolean:

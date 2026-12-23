@@ -28,6 +28,7 @@ from .collect import async_snapshot
 from .const import CARD_FILE, CONF_LAYOUT, DOMAIN, URL_BASE, VERSION
 from .graph import build
 from .layout import clean_layout
+from .mask import mask_export
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -54,9 +55,10 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         entry = _entry(hass)
         if entry is None:
             raise HomeAssistantError("Home Flow Explorer is not set up")
-        return await async_graph(hass, entry)
+        return await async_graph(hass, entry, masked=call.data["masked"])
 
-    hass.services.async_register(DOMAIN, "export", export, schema=vol.Schema({}),
+    hass.services.async_register(DOMAIN, "export", export,
+                                 schema=vol.Schema({vol.Optional("masked", default=True): cv.boolean}),
                                  supports_response=SupportsResponse.ONLY)
     return True
 
@@ -103,7 +105,7 @@ def _entry(hass: HomeAssistant) -> ConfigEntry | None:
     return entries[0] if entries else None
 
 
-async def async_graph(hass: HomeAssistant, entry: ConfigEntry, language: str | None = None) -> dict:
+async def async_graph(hass: HomeAssistant, entry: ConfigEntry, language: str | None = None, masked: bool = False) -> dict:
     """Build the card configuration from the current registries.
 
     `language` is the viewer's language (the card sends it). It is used only while the
@@ -114,7 +116,8 @@ async def async_graph(hass: HomeAssistant, entry: ConfigEntry, language: str | N
     if opts.get("language") not in ("it", "en") and language:
         opts["language"] = language[:2].lower()
     try:
-        return build(snap, opts)
+        out = build(snap, opts)
+        return mask_export(out, snap, opts) if masked else out
     except Exception as err:  # noqa: BLE001
         _LOGGER.exception("Could not build the map")
         raise HomeAssistantError(f"Could not build the map: {err}") from err

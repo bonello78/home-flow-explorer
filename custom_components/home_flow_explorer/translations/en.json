@@ -165,7 +165,13 @@
   "services": {
     "export": {
       "name": "Export the map",
-      "description": "Returns the generated map configuration, to check it or copy it into a card."
+      "description": "Returns the generated map configuration. By default names, addresses and MAC addresses are replaced, so it can be pasted in a report.",
+      "fields": {
+        "masked": {
+          "name": "Masked",
+          "description": "Replace names, IP addresses and MAC addresses. Turn off to get the real configuration, for example to copy it into a card."
+        }
+      }
     }
   },
   "exceptions": {},

@@ -165,7 +165,13 @@
   "services": {
     "export": {
       "name": "Esporta la mappa",
-      "description": "Restituisce la configurazione della mappa generata, per controllarla o copiarla in una card."
+      "description": "Restituisce la configurazione della mappa generata. Di default nomi, indirizzi IP e MAC sono sostituiti, così si può incollare in una segnalazione.",
+      "fields": {
+        "masked": {
+          "name": "Mascherata",
+          "description": "Sostituisce nomi, indirizzi IP e MAC. Disattivala per avere la configurazione reale, ad esempio per copiarla in una card."
+        }
+      }
     }
   },
   "exceptions": {},

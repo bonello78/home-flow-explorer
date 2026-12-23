@@ -28,6 +28,6 @@ body:
     attributes:
       label: Map data (optional)
       description: >
-        Output of the `home_flow_explorer.export` action, if useful. It describes your network:
-        remove names, addresses and anything you would not post publicly.
+        Output of the `home_flow_explorer.export` action, if useful (Developer tools → Actions, "return response" on).
+        Names, IP addresses and MAC addresses are masked by default. Read it before you post anyway.
       render: json

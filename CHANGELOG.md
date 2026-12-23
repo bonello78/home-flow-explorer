@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.6.0
+
+The export can be pasted in a bug report.
+
+New:
+
+- The `home_flow_explorer.export` action returns a masked map by default. Names of devices, areas, entities, automations, your objects, the machine, Node-RED tabs and nodes and webhooks are replaced with numbered placeholders, IPv4 and IPv6 addresses with documentation addresses, MAC addresses with `02:00:00:00:…` and `.local` style host names with `host-N.local`. The same value always gets the same placeholder, so the map keeps its shape. Integration, manufacturer and model names stay.
+- A **Masked** option on the action. Turn it off to get the real configuration.
+- Golden tests: masked exports in `tests/golden/` are checked at every release (links, flows and paths are consistent, no address or MAC left). Anyone can add a house by saving an export there.
+- The bug report form now points to the masked export.
+
+Changes:
+
+- The export is masked unless you ask otherwise. If you copy ids from it into the card's YAML, set **Masked** to off.
+
 ## 2.4.0
 
 The card gets more control: you can override the generated map more precisely, arrange it by hand, and open groups on the map.

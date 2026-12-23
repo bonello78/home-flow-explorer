@@ -148,9 +148,13 @@ async def test_automation_scenario(hass, fake_frontend):
     await hass.async_block_till_done()
     fake_frontend.assert_called_once()
     assert "/home_flow_explorer_static/home-flow-explorer.js" in fake_frontend.call_args[0][1]
-    resp = await hass.services.async_call(DOMAIN, "export", {}, blocking=True, return_response=True)
+    resp = await hass.services.async_call(DOMAIN, "export", {"masked": False}, blocking=True, return_response=True)
+    assert "masked" not in resp
     auto = [s for s in resp["scenarios"] if s["group"] == "automazioni"]
     assert auto and auto[0]["title"] == "Lamp warms the living room"
+    masked = await hass.services.async_call(DOMAIN, "export", {}, blocking=True, return_response=True)
+    assert masked["masked"] is True
+    assert "Lamp warms" not in str(masked) and "floor_lamp" not in str(masked) and "192.168.0.1" not in str(masked)
     paths = [st["path"] for st in auto[0]["steps"]]
     assert paths[0][0] == "grp_zigbee2mqtt" and paths[0][-1] == "ha"
     assert paths[-1][-1] == "grp_netatmo" and auto[0]["steps"][-1].get("out") is True

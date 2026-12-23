@@ -26,7 +26,8 @@ PKG = ROOT / "custom_components" / "home_flow_explorer"
 # Standard library modules the integration needs; anything else from outside
 # Home Assistant fails. hashlib: graph.py turns identifiers that may hold an email
 # address (backup accounts) into a short digest before they reach the map.
-STDLIB_OK = {"__future__", "asyncio", "collections", "datetime", "hashlib", "json", "logging", "pathlib", "re", "typing"}
+# ipaddress: mask.py checks that a string is an address before replacing it in the masked export.
+STDLIB_OK = {"__future__", "asyncio", "collections", "datetime", "hashlib", "ipaddress", "json", "logging", "pathlib", "re", "typing"}
 FORBIDDEN_MODULES = {
     "subprocess", "socket", "ssl", "urllib", "http", "requests", "aiohttp", "httpx", "ftplib",
     "smtplib", "pickle", "marshal", "ctypes", "base64", "zlib", "codecs", "importlib", "shutil",
