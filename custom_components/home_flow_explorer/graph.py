@@ -1548,6 +1548,7 @@ def build(snap: dict, opts: dict) -> dict:
         "edges": edges,
         "scenarios": scenarios,
         "security": security,
+        **({"layout": opts["layout"]} if opts.get("layout") else {}),
     })
 
 

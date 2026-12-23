@@ -89,6 +89,16 @@ scenarios:
       - {title: First hop, path: [ha, mqtt], text: What happens here.}
 ```
 
+What you can change from the card:
+
+| Key | Effect |
+|---|---|
+| `nodes`, `boxes`, `scenarios` | An item with the same `id` is changed field by field (a scenario you rename keeps its generated steps). A new `id` is added. |
+| `edges` | `[from, to, medium]`. If the generated map already links those two nodes, your entry replaces it (in either direction), so you can change a cable into Wi-Fi. A new pair is added. |
+| `hide` | Node or flow ids to drop. Their links go too, and so do the flows that pass through a hidden node. |
+| `hide_edges` | `[[from, to], ...]`: links to drop. Flows that used one of them are dropped as well, since a step needs a link between each pair of nodes. |
+| `layout` | Positions for some nodes. They win over the saved layout. |
+
 To see the generated configuration, run the action `home_flow_explorer.export` from **Developer tools → Actions** with "return response" on.
 
 ### What gets generated
@@ -112,6 +122,18 @@ Tapping a node says how it got on the map:
 - **worked out by the map**: nodes the map infers from other data, such as the Zigbee2MQTT and coordinator chain, vendor clouds (from the integration's IoT class), the push service and the "Others" group. These are the ones to check first if something looks wrong.
 
 An integration node with devices lists them when you tap it. Where the same device is also registered in a second integration (a Hue lamp that is also in HomeKit Device, say) the list says so, and so does the node's description.
+
+### Moving nodes: saved layout
+
+The map places nodes by itself. To put some of them where you want, press **Edit layout** above the map, drag the nodes and press **Save**. A tap on a node without moving it changes the side its label sits on; with the keyboard, the arrow keys move the focused node by a small step.
+
+The positions are kept in the integration's settings, so they follow you to every browser and every dashboard. Desktop and phone layouts are saved separately, depending on the width of the card when you edit. Only the nodes you moved are stored: everything else is still placed automatically, so a new device does not need a manual spot. **Automatic layout** forgets all saved positions.
+
+Saved positions are part of **Export or import settings**. A `layout` written in the card's YAML wins over a saved one for the same node. Only administrators can save. Boxes (the machine around Home Assistant, for instance) do not move.
+
+### Opening a group on the map
+
+Tap an integration or a group such as Zigbee2MQTT and choose **Show on the map**: its devices appear in a ring around the node, as small dots with their names (the first 24, then a "+N"). They are not part of any flow and they are not clickable; **Remove from the map** closes the ring. Several groups can be open at once.
 
 ## Node-RED flows
 
@@ -169,7 +191,7 @@ The view only covers what goes through Home Assistant. A TV, a smart speaker or 
 
 The card runs in your browser with your Home Assistant session, and the integration runs inside Home Assistant itself, so both are kept to what the map needs.
 
-The card makes no network requests of its own. It asks the integration for the map over one admin-only websocket command, and with `debug: true` it writes a line to Home Assistant's log. Everything that comes from the configuration is escaped before it reaches the page. The integration reads Home Assistant's registries and settings. It starts no processes and writes no files, and it opens a connection in one case only: the Node-RED address you set in the options, if you set one, which it asks for the flows and nothing else. That code lives in one module, and the audit fails if any other module touches the network or if an address is written in the code.
+The card makes no network requests of its own. It talks to the integration over two admin-only websocket commands: one to get the map and one to save the layout you arranged. With `debug: true` it writes a line to Home Assistant's log. Everything that comes from the configuration is escaped before it reaches the page. The integration reads Home Assistant's registries and settings. It starts no processes and writes no files, and it opens a connection in one case only: the Node-RED address you set in the options, if you set one, which it asks for the flows and nothing else. That code lives in one module, and the audit fails if any other module touches the network or if an address is written in the code.
 
 Every change is checked by CI before it can be released. `tools/audit.mjs` scans the card for anything outside that scope (network calls, storage, dynamic code, unexpected Home Assistant calls), then runs it in a sandbox to confirm it defines only the card and its picker entry. `tools/audit.py` does the same for the integration's Python code. Both audits also run against copies with planted code, to prove they would catch it. A release is created only after these checks pass on `main`.
 
@@ -185,7 +207,7 @@ Without `source: auto` the card takes the whole map from its configuration: `nod
 | `edges` | `[from, to, cable\|wifi\|zigbee\|internet\|internal]` |
 | `scenarios` | `{id, group, title, summary, offline, steps: [{title, path, out, text, data}]}` |
 | `boxes` | `{id, label}`: containers for server nodes |
-| `layout` | Hand-placed coordinates for `desktop` (1200 wide) and `mobile` (400 wide) |
+| `layout` | Hand-placed coordinates for `desktop` (1200 wide) and `mobile` (400 wide): `{desktop: {nodes: {id: [x, y, label_side]}}}`, label side one of `u`, `d`, `l`, `r` |
 | `language` | `it` or `en`, default the Home Assistant language |
 | `start`, `autoplay`, `title`, `intro`, `note`, `group_labels` | Optional |
 

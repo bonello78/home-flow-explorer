@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.4.0
+
+The card gets more control: you can override the generated map more precisely, arrange it by hand, and open groups on the map.
+
+New:
+
+- Saved layout. **Edit layout** above the map lets you drag nodes, change the side of a label with a tap, and save. Positions are stored in the integration, for desktop and phone separately, and are part of the exported settings. **Automatic layout** resets them.
+- Groups open on the map. Tap a group and choose **Show on the map** to see its devices around the node.
+- `hide_edges` in the card configuration drops generated links, and an `edges` entry now replaces the generated link between the same two nodes instead of drawing a second one.
+- `tools/test-card.mjs` tests how the card configuration is merged over the generated map, and runs in CI.
+
+Changes:
+
+- The card audit allows one more websocket command, `home_flow_explorer/save_layout`. Any other command still fails it.
+- A scenario or node you override in the card keeps the generated fields you do not mention (this was already so for nodes; it is now covered by tests).
+
 ## 2.3.0
 
 Node-RED flows, and more about where the map's content comes from.

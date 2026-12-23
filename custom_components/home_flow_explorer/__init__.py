@@ -25,8 +25,9 @@ from homeassistant.helpers.typing import ConfigType
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
 from .collect import async_snapshot
-from .const import CARD_FILE, DOMAIN, URL_BASE, VERSION
+from .const import CARD_FILE, CONF_LAYOUT, DOMAIN, URL_BASE, VERSION
 from .graph import build
+from .layout import clean_layout
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -43,6 +44,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     )
     add_extra_js_url(hass, f"{URL_BASE}/{CARD_FILE}?v={VERSION}")
     websocket_api.async_register_command(hass, ws_graph)
+    websocket_api.async_register_command(hass, ws_save_layout)
 
     async def export(call: ServiceCall) -> ServiceResponse:
         if call.context.user_id:
@@ -70,6 +72,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     )
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
+    coordinator.settings = _without_layout(entry)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_updated))
     return True
@@ -81,8 +84,17 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 
 async def _updated(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Options changed: reload, so the sensors follow the new settings."""
+    """Options changed: reload, so the sensors follow the new settings.
+
+    Moving a node on the map changes only the saved layout, which the sensors do not use.
+    """
+    if _without_layout(entry) == getattr(entry.runtime_data, "settings", None):
+        return
     await hass.config_entries.async_reload(entry.entry_id)
+
+
+def _without_layout(entry: ConfigEntry) -> dict:
+    return {k: v for k, v in {**entry.data, **entry.options}.items() if k != CONF_LAYOUT}
 
 
 @callback
@@ -123,3 +135,23 @@ async def ws_graph(hass: HomeAssistant, connection: websocket_api.ActiveConnecti
         connection.send_error(msg["id"], "build_failed", str(err))
         return
     connection.send_result(msg["id"], data)
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/save_layout", vol.Required("layout"): dict})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_save_layout(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+    """Keep the node positions the user chose on the map. An empty layout resets them."""
+    entry = _entry(hass)
+    if entry is None:
+        connection.send_error(msg["id"], "not_configured", "Home Flow Explorer is not set up")
+        return
+    layout = clean_layout(msg["layout"])
+    if layout is None:
+        connection.send_error(msg["id"], "invalid_layout", "The layout is not valid")
+        return
+    options = {k: v for k, v in entry.options.items() if k != CONF_LAYOUT}
+    if layout:
+        options[CONF_LAYOUT] = layout
+    hass.config_entries.async_update_entry(entry, options=options)
+    connection.send_result(msg["id"], {"layout": layout})

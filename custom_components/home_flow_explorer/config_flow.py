@@ -24,6 +24,7 @@ from homeassistant.helpers.selector import (
 )
 
 from .collect import async_choices
+from .layout import clean_layout
 from .nodered import NodeRedError, async_fetch_flows, parse_flows, valid_url
 from .const import (
     CONF_AUTOMATIONS,
@@ -31,6 +32,7 @@ from .const import (
     CONF_HA_LINK,
     CONF_HOST_LABEL,
     CONF_LANGUAGE,
+    CONF_LAYOUT,
     CONF_MAX_AUTOMATIONS,
     CONF_MAX_GESTURES,
     CONF_NODERED_PASSWORD,
@@ -101,6 +103,10 @@ def parse_settings(text: str) -> dict[str, Any] | None:
             return None
     for k in (CONF_MAX_GESTURES, CONF_MAX_AUTOMATIONS):
         if k in out and not isinstance(out[k], int):
+            return None
+    if CONF_LAYOUT in out:
+        out[CONF_LAYOUT] = clean_layout(out[CONF_LAYOUT])
+        if out[CONF_LAYOUT] is None:
             return None
     return out
 

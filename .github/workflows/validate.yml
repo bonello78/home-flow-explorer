@@ -60,6 +60,11 @@ jobs:
         run: |
           node --check home-flow-explorer.js
           cmp home-flow-explorer.js custom_components/home_flow_explorer/www/home-flow-explorer.js
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - name: Card configuration merge
+        run: node tools/test-card.mjs
       - name: Translations match
         run: |
           python3 - <<'PY'

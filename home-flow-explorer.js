@@ -1,4 +1,4 @@
-// home-flow-explorer v2.3.0 — https://github.com/bonello78/home-flow-explorer — MIT
+// home-flow-explorer v2.4.0 — https://github.com/bonello78/home-flow-explorer — MIT
 // Interactive map of how messages travel through a smart home (Lovelace card).
 // No data inside: nodes, edges and scenarios come from the card configuration.
 const HFE_CSS = `
@@ -98,7 +98,16 @@ svg.sec:not(.run) .n:not(.rk-info):not(.rk-warn):not(.zc){opacity:.55}
 .mem ul{margin:6px 0 0;padding:0;list-style:none;max-height:190px;overflow-y:auto;font-size:14px}.mem li{padding:2px 0}.mem li small{color:var(--mute)}
 .whd{margin-top:12px;font-size:14px}.whd summary{cursor:pointer;font-weight:500;min-height:32px}
 .whd ul{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:4px}.whd li{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr);gap:8px}
-.whd code{font:13px ui-monospace,monospace;overflow-wrap:anywhere}.whd .c{color:var(--warn)}`;
+.whd code{font:13px ui-monospace,monospace;overflow-wrap:anywhere}.whd .c{color:var(--warn)}
+.lay{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:2px 6px 8px;font-size:14px;color:var(--mute)}
+.lay:empty{display:none}.lay .lt{flex:1 1 220px}
+.lb{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:8px 14px;min-height:40px;cursor:pointer}
+.lb.pr{background:var(--ink);color:var(--panel);border-color:var(--ink)}.lb:disabled{opacity:.5;cursor:default}
+.edit svg.map{touch-action:none}.edit g.n{cursor:grab}.edit .figw{border-color:var(--wifi)}
+.sat{pointer-events:none}.sat line{stroke:var(--mute);stroke-width:1.5;opacity:.7}
+.sat circle{fill:var(--panel);stroke:var(--wifi);stroke-width:2.5}
+.sat text{fill:var(--ink);font-size:var(--f2);paint-order:stroke;stroke:var(--panel);stroke-width:4px;stroke-linejoin:round}
+.mem button.ex{margin-left:14px}`;
 
 const HFE_I18N = {
  it: {lead:'Scegli cosa succede e segui il messaggio un salto alla volta, dal dispositivo al cloud e ritorno.',
@@ -112,6 +121,10 @@ const HFE_I18N = {
   out:'esce di casa',in:'resta in casa',steps:'passi',step:'Passo',of:'di',outside:'fuori casa ↑',inside:'in casa ↓',
   via:n=>n?`Ci passa in ${n} scenari`:'Nessuno scenario passa di qui',
   leg:['Cavo','Wi-Fi','Zigbee','Internet','Dentro il server','Resta in casa','Esce di casa'],
+  expShow:'Mostra sulla mappa',expHide:'Togli dalla mappa',
+  layEdit:'Modifica il layout',laySave:'Salva',layReset:'Layout automatico',layCancel:'Annulla',
+  layHint:'Trascina i nodi. Un tocco senza spostare cambia il lato dell\'etichetta. Frecce della tastiera: sposta il nodo selezionato.',
+  laySaved:'Layout salvato.',layFail:'Non sono riuscito a salvare il layout.',layNone:'Nessuna modifica da salvare.',
   prev:'Indietro',next:'Avanti',play:'Riproduci',pause:'Pausa',close:'Chiudi',scen:'Scenari',map:'Mappa'},
  en: {lead:'Pick what happens and follow the message one hop at a time, from the device to the cloud and back.',
   hint:'Or tap a device on the map to see which flows pass through it.',
@@ -124,6 +137,10 @@ const HFE_I18N = {
   out:'leaves the house',in:'stays local',steps:'steps',step:'Step',of:'of',outside:'internet ↑',inside:'home ↓',
   via:n=>n?`Used by ${n} flows`:'No flow passes here',
   leg:['Cable','Wi-Fi','Zigbee','Internet','Inside the server','Stays local','Leaves the house'],
+  expShow:'Show on the map',expHide:'Remove from the map',
+  layEdit:'Edit layout',laySave:'Save',layReset:'Automatic layout',layCancel:'Cancel',
+  layHint:'Drag the nodes. A tap without moving changes the side of the label. Keyboard: arrow keys move the selected node.',
+  laySaved:'Layout saved.',layFail:'Could not save the layout.',layNone:'Nothing to save.',
   prev:'Previous',next:'Next',play:'Play',pause:'Pause',close:'Close',scen:'Flows',map:'Map'}};
 const HFE_ICO = {prev:'<svg viewBox="0 0 24 24"><path d="M15.4 5.4 14 4l-8 8 8 8 1.4-1.4L8.8 12z"/></svg>',
  next:'<svg viewBox="0 0 24 24"><path d="M8.6 18.6 10 20l8-8-8-8-1.4 1.4 6.6 6.6z"/></svg>',
@@ -168,6 +185,7 @@ class HomeFlowExplorer extends HTMLElement {
     const it = String((this._raw && this._raw.language) || this._h.language || 'en').startsWith('it');
     this._h.callWS({type: 'home_flow_explorer/graph', language: String(this._h.language || '')}).then(data => {
       this._loading = false; this._loaded = true;
+      this._saved = data.layout || {};
       this._apply(HomeFlowExplorer.merge(data, this._raw || {}));
     }).catch(err => {
       this._loading = false;
@@ -181,12 +199,21 @@ class HomeFlowExplorer extends HTMLElement {
   }
   static merge(auto, raw) {
     const m = {...auto};
-    for (const k of ['title', 'intro', 'note', 'language', 'start', 'autoplay', 'layout', 'group_labels', 'debug']) if (raw[k] !== undefined) m[k] = raw[k];
+    for (const k of ['title', 'intro', 'note', 'language', 'start', 'autoplay', 'group_labels', 'debug']) if (raw[k] !== undefined) m[k] = raw[k];
+    const lay = HomeFlowExplorer.mergeLayout(auto.layout, raw.layout);
+    if (lay) m.layout = lay;
     const byId = (base, add) => { const out = (base || []).map(x => ({...x})); for (const x of add || []) { const i = out.findIndex(y => y.id === x.id); if (i >= 0) out[i] = {...out[i], ...x}; else out.push(x); } return out; };
     m.nodes = byId(auto.nodes, raw.nodes);
     m.boxes = byId(auto.boxes, raw.boxes);
     m.scenarios = byId(auto.scenarios, raw.scenarios);
-    m.edges = [...(auto.edges || []), ...(raw.edges || [])];
+    // an edge listed in the card replaces the generated one between the same two nodes; new pairs are added
+    const mine = new Map((raw.edges || []).filter(Array.isArray).map(e => [key(e[0], e[1]), e]));
+    m.edges = [...(auto.edges || []).map(e => { const k = key(e[0], e[1]), r = mine.get(k); mine.delete(k); return r || e; }), ...mine.values()];
+    const cut = new Set((raw.hide_edges || []).filter(Array.isArray).map(e => key(e[0], e[1])));
+    if (cut.size) {
+      m.edges = m.edges.filter(e => !cut.has(key(e[0], e[1])));
+      m.scenarios = m.scenarios.filter(s => !s.steps.some(st => st.path.some((p, i) => i && cut.has(key(st.path[i - 1], p)))));
+    }
     const hide = new Set(raw.hide || []);
     if (hide.size) {
       m.nodes = m.nodes.filter(n => !hide.has(n.id));
@@ -194,6 +221,15 @@ class HomeFlowExplorer extends HTMLElement {
       m.scenarios = m.scenarios.filter(s => !hide.has(s.id) && !s.steps.some(st => st.path.some(p => hide.has(p))));
     }
     return m;
+  }
+  // positions saved by the integration, with the ones in the card configuration winning
+  static mergeLayout(saved, mine) {
+    const out = {};
+    for (const md of ['desktop', 'mobile']) {
+      const a = saved && saved[md], r = mine && mine[md];
+      if (a || r) out[md] = {...a, ...r, nodes: {...(a && a.nodes), ...(r && r.nodes)}};
+    }
+    return Object.keys(out).length ? out : null;
   }
   set hass(h) { this._h = h; if (this._auto && !this._loaded) this._fetch(); const d = !!(h && h.themes && h.themes.darkMode); if (d !== this._dark) { this._dark = d; this.toggleAttribute('dark', d); } }
   getCardSize() { return 14; }
@@ -215,7 +251,7 @@ class HomeFlowExplorer extends HTMLElement {
 ${c.title ? `<h1>${esc(c.title)}</h1>` : ''}<p class="lead">${esc(c.intro || t.lead)}</p>${c.note ? `<p class="note">${esc(c.note)}</p>` : ''}
 ${this.groups.length > 1 ? `<div class="tabs" role="tablist">${this.groups.map(g => `<button class="tab" role="tab" type="button" data-g="${esc(g)}">${esc(gl(g))}</button>`).join('')}</div>` : '<div style="height:14px"></div>'}
 ${this._secHtml()}<nav class="cards" aria-label="${t.scen}"></nav><p class="hint">${esc(t.hint)}</p>
-<div class="main"><div class="figw"><div class="mapw"></div>
+<div class="main"><div class="figw"><div class="lay"></div><div class="mapw"></div>
 <div class="leg"><span><i style="border-color:var(--mute)"></i>${t.leg[0]}</span><span><i style="border-top-style:dashed;border-color:var(--wifi)"></i>${t.leg[1]}</span><span><i style="border-top-style:dotted;border-color:var(--zig)"></i>${t.leg[2]}</span><span><i style="border-top-style:dotted;border-color:var(--cld)"></i>${t.leg[3]}</span><span><i style="border-color:var(--loc)"></i>${t.leg[4]}</span><span><i class="dt" style="background:var(--loc)"></i>${t.leg[5]}</span><span><i class="dt" style="background:var(--cld)"></i>${t.leg[6]}</span></div>
 <div class="ni" role="dialog"><button class="nix" type="button" aria-label="${t.close}">×</button><h4></h4><p class="s"></p><p class="o"></p><p class="d"></p><div class="mem"></div><div class="nf"></div><h5></h5><div class="nil"></div></div></div>
 <div class="ctl"><div class="cnt"><span class="cn"></span><b></b></div><button class="btn prev" type="button" aria-label="${t.prev}">${HFE_ICO.prev}</button><button class="btn pl" type="button"></button><button class="btn next" type="button" aria-label="${t.next}">${HFE_ICO.next}</button></div>
@@ -227,8 +263,16 @@ ${this._secHtml()}<nav class="cards" aria-label="${t.scen}"></nav><p class="hint
     this.$('.prev').onclick = () => { if (this.si > 0) { this.playing = false; this.go(this.si - 1); } };
     this.$('.next').onclick = () => { if (this.si < this.cur().steps.length - 1) { this.playing = false; this.go(this.si + 1); } };
     this.$('.pl').onclick = () => { this.playing = !this.playing; if (this.playing) this.go(this.si == this.cur().steps.length - 1 ? 0 : this.si + 1); else { clearTimeout(this.timer); this.ui(); } };
-    this.mapw.onclick = e => { const g = e.target.closest('g.n'); if (g) this.info(g.dataset.id); };
-    this.mapw.onkeydown = e => { const g = e.target.closest('g.n'); if (g && (e.key == 'Enter' || e.key == ' ')) { e.preventDefault(); this.info(g.dataset.id); } };
+    this.mapw.onclick = e => { const g = e.target.closest('g.n'); if (g && !this._edit) this.info(g.dataset.id); };
+    this.mapw.onkeydown = e => { const g = e.target.closest('g.n'); if (!g) return;
+      if (this._edit) { const d = {ArrowLeft: [-10, 0], ArrowRight: [10, 0], ArrowUp: [0, -10], ArrowDown: [0, 10]}[e.key]; if (d) { e.preventDefault(); this._nudge(g.dataset.id, d[0], d[1]); } return; }
+      if (e.key == 'Enter' || e.key == ' ') { e.preventDefault(); this.info(g.dataset.id); } };
+    this.mapw.onpointerdown = e => this._down(e);
+    this.mapw.onpointermove = e => this._move(e);
+    this.mapw.onpointerup = e => this._up(e, true);
+    this.mapw.onpointercancel = e => this._up(e, false);
+    this.$('.lay').onclick = e => { const b = e.target.closest('button'); if (b) this._layAct(b.dataset.a); };
+    this._layUi();
     this.$('.nix').onclick = () => this.$('.ni').classList.remove('open');
     const mo = this.$('.more'); if (mo) mo.onclick = () => this.$('.sec').classList.add('all');
     const sl = this.$('.secl'); if (sl) sl.onclick = e => { const b = e.target.closest('button'); if (b) this.info(b.dataset.n); };
@@ -262,7 +306,7 @@ ${this._secHtml()}<nav class="cards" aria-label="${t.scen}"></nav><p class="hint
     this.fitH();
   }
   // Safari ignores the viewBox aspect ratio with height:auto: set an explicit height
-  fitH() { if (!this.svg) return; const w = this.svg.getBoundingClientRect().width; if (w && this.W) this.svg.style.height = Math.round(w * this.H / this.W) + 'px'; }
+  fitH() { if (!this.svg) return; const w = this.svg.getBoundingClientRect().width; if (w && this.W) this.svg.style.height = Math.round(w * (this.HH || this.H) / this.W) + 'px'; }
   cur() { return this.S[this.sc]; }
   // Method names start with _: HA sets properties such as layout and preview on cards, which would overwrite them
   _place() {
@@ -310,12 +354,16 @@ ${this._secHtml()}<nav class="cards" aria-label="${t.scen}"></nav><p class="hint
     const dx = pos == 'r' ? R + 9 : -R - 9; return [x + dx, y - 3, x + dx, y + f2 + 3, pos == 'r' ? 'start' : 'end'];
   }
   draw() {
-    const m = this.mob, W = this.W, H = this.H, f1 = m ? 14 : 21, f2 = m ? 12 : 17, R = m ? 14 : 17, P = this.P, t = this.t; this.R = R;
+    const m = this.mob, W = this.W, f1 = m ? 14 : 21, f2 = m ? 12 : 17, R = m ? 14 : 17, P = this.P, t = this.t; this.R = R;
     const fw = this.mapw.getBoundingClientRect().width || (m ? 380 : 800);
+    // an opened group needs room below its node
+    let H = this.H; for (const id of this._exp || []) { const q = P[id]; if (q) H = Math.max(H, q[1] + (m ? 56 : 80) + 30); }
+    this.HH = H;
     const by = this.by;
     let h = this.c.nodes.some(n => n.zone == 'cloud') ? `<line class="bd" x1="10" y1="${by}" x2="${W - 10}" y2="${by}"/><text class="bt" x="${W - 10}" y="${by - 8}" text-anchor="end">${t.outside}</text><text class="bt" x="${W - 10}" y="${by + f2 + 6}" text-anchor="end">${t.inside}</text>` : '';
     h += this.B.map(b => `<rect class="bx" x="${b[0]}" y="${b[1]}" width="${b[2]}" height="${b[3]}" rx="14"/><text class="bxt" x="${b[0] + 12}" y="${b[1] + f2 + 4}">${esc(b[4])}</text>`).join('');
-    h += (this.c.edges || []).map(([a, b, k]) => { const p = P[a], q = P[b]; if (!p || !q) return ''; return `<line class="e ${esc(MC[k] || k)}" data-k="${esc(key(a, b))}" x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}"/>`; }).join('');
+    h += (this.c.edges || []).map(([a, b, k]) => { const p = P[a], q = P[b]; if (!p || !q) return ''; return `<line class="e ${esc(MC[k] || k)}" data-k="${esc(key(a, b))}" data-a="${esc(a)}" data-b="${esc(b)}" x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}"/>`; }).join('');
+    h += [...(this._exp || [])].map(id => this._sat(id, f2)).join('');
     h += this.c.nodes.map(n => { const p = P[n.id]; if (!p) return ''; const [x, y, pos] = p, l = this.lab(x, y, pos || 'd', R, f1, f2);
       return `<g class="n z${ZC[n.zone] || 'd'}${n.risk ? ' rk-' + esc(n.risk) : ''}" data-id="${esc(n.id)}" tabindex="0" role="button" aria-label="${esc(n.name)}"><circle class="hit" cx="${x}" cy="${y}" r="${R + 12}"/><circle class="nd" cx="${x}" cy="${y}" r="${R}"/><circle class="core" cx="${x}" cy="${y}" r="${R * .36}"/><rect class="pill" rx="6"/><text class="t1" x="${l[0]}" y="${l[1]}" text-anchor="${l[4]}">${esc(n.name)}</text><text class="t2" x="${l[2]}" y="${l[3]}" text-anchor="${l[4]}">${esc(n.sub)}</text></g>`; }).join('');
     h += `<g class="pk" style="display:none"><circle class="halo" r="${R * 1.15}"/><circle class="dot" r="${R * .55}"/></g>`;
@@ -390,12 +438,74 @@ ${this._secHtml()}<nav class="cards" aria-label="${t.scen}"></nav><p class="hint
     this.$('ol').innerHTML = c.steps.map((s, j) => `<li class="${s.out ? 'c' : 'l'}"><button type="button" data-i="${j}">${esc(s.title)}</button></li>`).join('');
     this.go(0);
   }
+  // a group opened on the map: its devices in a ring around the node (not part of any flow)
+  _sat(id, f2) {
+    const n = this.nodes[id], p = this.P[id]; if (!n || !p) return '';
+    const all = n.members || [], names = all.slice(0, 24).map(m => m.name), more = all.length - names.length + (n.members_more || 0);
+    if (more > 0) names.push('+' + more);
+    const r = this.mob ? 56 : 80, rs = this.mob ? 5 : 7;
+    return `<g class="sat">${names.map((nm, i) => { const a = -Math.PI / 2 + 2 * Math.PI * i / names.length, c = Math.cos(a), s = Math.sin(a), x = p[0] + r * c, y = p[1] + r * s;
+      const tx = x + c * (rs + 5), ty = y + s * (rs + 5) + (s > .3 ? f2 : s < -.3 ? -3 : f2 / 3), an = c > .3 ? 'start' : c < -.3 ? 'end' : 'middle';
+      return `<line x1="${p[0]}" y1="${p[1]}" x2="${x}" y2="${y}"/><circle cx="${x}" cy="${y}" r="${rs}"/><text x="${tx}" y="${ty}" text-anchor="${an}">${esc(String(nm).slice(0, 22))}</text>`; }).join('')}</g>`;
+  }
+  _mode() { return this.mob ? 'mobile' : 'desktop'; }
+  _layUi(msg) {
+    const box = this.$('.lay'), t = this.t; if (!box) return;
+    if (!this._auto || !this._h) { box.innerHTML = ''; return; }
+    box.innerHTML = this._edit
+      ? `<span class="lt">${esc(msg || t.layHint)}</span><button class="lb pr" type="button" data-a="save">${t.laySave}</button><button class="lb" type="button" data-a="reset">${t.layReset}</button><button class="lb" type="button" data-a="cancel">${t.layCancel}</button>`
+      : `<button class="lb" type="button" data-a="edit">${t.layEdit}</button>${msg ? `<span class="lt">${esc(msg)}</span>` : ''}`;
+  }
+  _layAct(a) {
+    const t = this.t;
+    if (a == 'edit') { this._edit = true; this._moved = {desktop: {}, mobile: {}}; this.wrap.classList.add('edit'); this.$('.ni').classList.remove('open'); this._layUi(); return; }
+    if (a == 'cancel') { this._edit = false; this.wrap.classList.remove('edit'); this._layUi(); this.resize(true); return; }
+    const reset = a == 'reset', lay = {};
+    if (!reset) {
+      const sv = this._saved || {};
+      for (const md of ['desktop', 'mobile']) { const nodes = {...(sv[md] && sv[md].nodes), ...this._moved[md]}; if (Object.keys(nodes).length) lay[md] = {nodes}; }
+      if (!Object.keys(this._moved.desktop).length && !Object.keys(this._moved.mobile).length) { this._layUi(t.layNone); return; }
+    }
+    this._h.callWS({type: 'home_flow_explorer/save_layout', layout: lay}).then(r => {
+      this._saved = (r && r.layout) || {}; this._edit = false; this.wrap.classList.remove('edit');
+      const l = HomeFlowExplorer.mergeLayout(this._saved, this._raw && this._raw.layout); if (l) this.c.layout = l; else delete this.c.layout;
+      this._layUi(t.laySaved); this.resize(true);
+    }).catch(() => this._layUi(t.layFail));
+  }
+  _pt(e) { const q = new DOMPoint(e.clientX, e.clientY).matrixTransform(this.svg.getScreenCTM().inverse()); return [q.x, q.y]; }
+  _down(e) {
+    if (!this._edit) return; const g = e.target.closest('g.n'), p = g && this.P[g.dataset.id]; if (!p) return;
+    e.preventDefault(); const q = this._pt(e);
+    this._drag = {id: g.dataset.id, g, dx: q[0] - p[0], dy: q[1] - p[1], x0: p[0], y0: p[1], moved: false};
+    try { g.setPointerCapture(e.pointerId); } catch (x) {}
+  }
+  _move(e) {
+    const d = this._drag; if (!d) return; const q = this._pt(e), p = this.P[d.id];
+    const x = Math.max(0, Math.min(this.W, q[0] - d.dx)), y = Math.max(0, Math.min(this.H, q[1] - d.dy));
+    if (!d.moved && Math.hypot(x - d.x0, y - d.y0) < 5) return;
+    d.moved = true; p[0] = x; p[1] = y; d.g.setAttribute('transform', `translate(${x - d.x0},${y - d.y0})`);
+    this.svg.querySelectorAll('line.e').forEach(l => { if (l.dataset.a == d.id) { l.setAttribute('x1', x); l.setAttribute('y1', y); } if (l.dataset.b == d.id) { l.setAttribute('x2', x); l.setAttribute('y2', y); } });
+  }
+  _up(e, ok) {
+    const d = this._drag; if (!d) return; this._drag = null; const p = this.P[d.id];
+    if (!ok) { p[0] = d.x0; p[1] = d.y0; this.draw(); return; }
+    if (!d.moved) p[2] = {d: 'r', r: 'u', u: 'l', l: 'd'}[p[2] || 'd'];
+    this._keep(d.id); this.draw();
+  }
+  _keep(id) { const p = this.P[id]; this._moved[this._mode()][id] = [Math.round(p[0]), Math.round(p[1]), p[2] || 'd']; }
+  _nudge(id, dx, dy) {
+    const p = this.P[id]; if (!p) return; p[0] = Math.max(0, Math.min(this.W, p[0] + dx)); p[1] = Math.max(0, Math.min(this.H, p[1] + dy));
+    this._keep(id); this.draw(); const g = [...this.svg.querySelectorAll('g.n')].find(x => x.dataset.id == id); if (g) g.focus();
+  }
   info(id) {
     const n = this.nodes[id], L = this.S.map((c, i) => [c, i]).filter(([c]) => c.steps.some(s => s.path.includes(id)));
     this.$('.ni h4').textContent = n.name; this.$('.ni .s').textContent = n.sub || ''; this.$('.ni .d').textContent = n.info || '';
     const t = this.t; this.$('.ni .o').textContent = n.origin ? `${t.src}: ${t.origin[n.origin] || n.origin}` : '';
     const mem = this.$('.mem'), M = n.members || [];
     mem.innerHTML = M.length ? `<button class="tg" type="button" aria-expanded="false">${esc(t.showDev(M.length + (n.members_more || 0)))}</button><ul hidden>${M.map(m => `<li>${esc(m.name)}${m.from || (m.also && m.also.length) ? ` <small>(${esc(m.from || m.also.join(', '))})</small>` : ''}</li>`).join('')}${n.members_more ? `<li><small>${esc(t.moreDev(n.members_more))}</small></li>` : ''}</ul>` : '';
+    if (M.length && this.P[id]) { const on = this._exp && this._exp.has(id), b = document.createElement('button'); b.type = 'button'; b.className = 'tg ex'; b.textContent = on ? t.expHide : t.expShow;
+      b.onclick = () => { this._exp = this._exp || new Set(); if (this._exp.has(id)) this._exp.delete(id); else this._exp.add(id); this.draw(); b.textContent = this._exp.has(id) ? t.expHide : t.expShow; };
+      mem.appendChild(b); }
     const tg = mem.querySelector('.tg'); if (tg) tg.onclick = () => { const ul = mem.querySelector('ul'), open = ul.hidden; ul.hidden = !open; tg.setAttribute('aria-expanded', String(open)); tg.textContent = open ? t.hideDev : t.showDev(M.length + (n.members_more || 0)); };
     const F = this._flows().filter(f => f.node == id), lb = (this.c.security && this.c.security.labels) || {};
     this.$('.nf').innerHTML = F.map(f => `<p><span class="lv ${f.level == 'warn' ? 'w' : ''}">${esc(lb[f.level] || f.level)}</span> ${esc(f.why)}</p>`).join('');

@@ -293,3 +293,55 @@ async def test_setup_can_import_settings(hass):
         "import_settings": '{"host_label": "Proxmox", "language": "it"}'})
     assert done["type"] == data_entry_flow.FlowResultType.CREATE_ENTRY
     assert done["options"]["host_label"] == "Proxmox" and done["options"]["language"] == "it"
+
+
+async def test_save_layout(hass, hass_ws_client):
+    assert await async_setup_component(hass, "http", {})
+    entry = await _setup(hass)
+    client = await hass_ws_client(hass)
+
+    layout = {"desktop": {"nodes": {"router": [100.4, 200, "r"], "ha": [300, 400, "u"]}}}
+    await client.send_json({"id": 1, "type": f"{DOMAIN}/save_layout", "layout": layout})
+    msg = await client.receive_json()
+    assert msg["success"], msg
+    assert entry.options["layout"]["desktop"]["nodes"]["router"] == [100.4, 200.0, "r"]
+
+    # saving a position does not reload the entry (the sensors do not depend on it)
+    assert entry.state is config_entries.ConfigEntryState.LOADED
+
+    await client.send_json({"id": 2, "type": f"{DOMAIN}/graph"})
+    graph = (await client.receive_json())["result"]
+    assert graph["layout"]["desktop"]["nodes"]["ha"] == [300.0, 400.0, "u"]
+
+    # bad data is refused and leaves the saved layout alone
+    for i, bad in enumerate(({"desktop": {"nodes": {"ha": [1, 2, "x"]}}}, {"desktop": {"nodes": {"ha": ["a", 2]}}},
+                              {"desktop": {"nodes": {"ha": [99999, 2]}}}, {"desktop": "no"})):
+        await client.send_json({"id": 10 + i, "type": f"{DOMAIN}/save_layout", "layout": bad})
+        msg = await client.receive_json()
+        assert not msg["success"] and msg["error"]["code"] == "invalid_layout"
+    assert "ha" in entry.options["layout"]["desktop"]["nodes"]
+
+    # an empty layout resets it
+    await client.send_json({"id": 20, "type": f"{DOMAIN}/save_layout", "layout": {}})
+    assert (await client.receive_json())["success"]
+    assert "layout" not in entry.options
+    await client.send_json({"id": 21, "type": f"{DOMAIN}/graph"})
+    assert "layout" not in (await client.receive_json())["result"]
+
+
+async def test_save_layout_needs_admin(hass, hass_ws_client, hass_admin_user):
+    assert await async_setup_component(hass, "http", {})
+    await _setup(hass)
+    hass_admin_user.groups = []
+    client = await hass_ws_client(hass)
+    await client.send_json({"id": 1, "type": f"{DOMAIN}/save_layout", "layout": {}})
+    msg = await client.receive_json()
+    assert not msg["success"] and msg["error"]["code"] == "unauthorized"
+
+
+async def test_layout_in_exported_settings(hass):
+    from custom_components.home_flow_explorer.config_flow import parse_settings
+    good = '{"layout": {"mobile": {"nodes": {"ha": [10, 20, "l"]}}}, "extra": 1}'
+    assert parse_settings(good) == {"layout": {"mobile": {"nodes": {"ha": [10.0, 20.0, "l"]}}}}
+    assert parse_settings('{"layout": {"mobile": {"nodes": {"ha": [10, 20, "z"]}}}}') is None
+    assert parse_settings('{"layout": 3}') is None

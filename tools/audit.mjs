@@ -42,9 +42,10 @@ const ALLOWED = [
   // The whole SVG is built by the HTML parser (the only approach that renders reliably in Safari).
   // Every value that comes from the configuration or from Home Assistant goes through esc() or Number().
   [/\binnerHTML\b/g, 'innerHTML', null],
-  // Map data from the integration: one websocket command, admin only on the server side.
-  // It also sends the viewer's interface language, so the map text follows it.
-  [/\bcallWS\s*\(/g, 'callWS', /\bcallWS\s*\(\s*\{\s*type:\s*'home_flow_explorer\/graph'\s*,\s*language:\s*String\(this\._h\.language\s*\|\|\s*''\)\s*\}\s*\)/g],
+  // Two websocket commands of the integration, both admin only on the server side.
+  // graph: the map data, with the viewer's interface language so the map text follows it.
+  // save_layout: the node positions the user dragged, sent as one object built by the card (or empty, to reset).
+  [/\bcallWS\s*\(/g, 'callWS', /\bcallWS\s*\(\s*\{\s*type:\s*'home_flow_explorer\/graph'\s*,\s*language:\s*String\(this\._h\.language\s*\|\|\s*''\)\s*\}\s*\)|\bcallWS\s*\(\s*\{\s*type:\s*'home_flow_explorer\/save_layout'\s*,\s*layout:\s*lay\s*\}\s*\)/g],
   // Optional `debug: true`: writes layout figures to Home Assistant's own log, nowhere else.
   [/\bcallService\s*\(/g, 'callService', /\bcallService\s*\(\s*'system_log'\s*,\s*'write'\s*,/g],
   // Same debug line: the browser name helps tell Safari layout problems apart.
@@ -96,6 +97,7 @@ function selfTest(file) {
   const cases = [
     ['planted fetch', src + "\nfetch('https://example.invalid/x');\n"],
     ['planted global', src + '\nwindow.hfeLeak = 1;\n'],
+    ['planted websocket command', src + "\nthis._h.callWS({type: 'config/auth/list'});\n"],
   ];
   let ok = audit(src).length === 0;
   console.log(`${ok ? 'ok  ' : 'FAIL'} clean card passes`);
