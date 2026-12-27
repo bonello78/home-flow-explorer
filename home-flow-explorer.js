@@ -1,4 +1,4 @@
-// home-flow-explorer v2.6.0 — https://github.com/bonello78/home-flow-explorer — MIT
+// home-flow-explorer v2.7.0 — https://github.com/bonello78/home-flow-explorer — MIT
 // Interactive map of how messages travel through a smart home (Lovelace card).
 // No data inside: nodes, edges and scenarios come from the card configuration.
 const HFE_CSS = `
@@ -17,7 +17,7 @@ h1{font-size:clamp(24px,3vw,34px);line-height:1.1;margin:0 0 6px;font-weight:600
 .chip{font:inherit;font-size:15px;line-height:1.3;font-weight:500;text-align:left;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:11px 14px;min-height:64px;cursor:pointer}
 .chip small{display:block;font-size:13px;font-weight:400;color:var(--mute);margin-top:4px}
 .chip small::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:var(--loc)}
-.chip.c small::before{background:var(--cld)}
+.chip.c small::before{background:var(--cld)}.chip.na small::before{background:var(--mute)}
 .chip[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
 .hint{font-size:14px;color:var(--mute);margin:10px 0 0}
 button:focus-visible,.n:focus-visible{outline:2px solid var(--wifi);outline-offset:2px}
@@ -32,9 +32,13 @@ svg.map{display:block;width:100%}
 .btn svg{width:20px;height:20px;fill:currentColor}
 aside{grid-area:side;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px 20px}
 aside h2{font-size:21px;line-height:1.15;margin:0 0 6px;font-weight:600}aside p{margin:0 0 10px}
-.off{font-size:14px;color:var(--mute);border-left:3px solid var(--cld);padding-left:10px}.off.l{border-color:var(--loc)}
+.off{font-size:14px;color:var(--mute);border-left:3px solid var(--cld);padding-left:10px}.off.l{border-color:var(--loc)}.off.na{border-color:var(--mute)}
 .step{border-top:1px solid var(--line);margin-top:14px;padding-top:14px}
 .tag{font-size:13px;font-weight:500;padding:2px 9px;border-radius:20px;color:var(--panel);background:var(--loc)}.tag.c{background:var(--cld)}
+.tag[hidden]{display:none}.tag:not([hidden])+.cf{margin-left:6px}.cf{font-size:13px;padding:1px 8px;border-radius:20px;border:1px solid var(--mute);color:var(--ink)}.cf:empty{display:none}.cf.guess{border-style:dashed}.cf.unread{border-width:2px;font-weight:500}
+ol .cm{margin-left:auto;padding-left:8px;font-size:13px;color:var(--mute);white-space:nowrap}
+.leg .gl{border-top-width:1.25px}.leg .q{display:inline-grid;place-items:center;width:16px;height:16px;border:1.5px solid var(--mute);border-radius:50%;font-size:11px;font-weight:600}
+.pk .q{display:none;fill:var(--panel);font-weight:700;text-anchor:middle;dominant-baseline:central}.pk.un .q{display:block}
 .step h3{font-size:18px;line-height:1.2;margin:8px 0 6px;font-weight:600}
 dl{margin:12px 0 0;background:var(--bg);border-radius:12px;padding:10px 12px;font:14px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace}
 dl div{display:grid;grid-template-columns:8.5em minmax(0,1fr);gap:8px;padding:3px 0}dt{color:var(--mute)}dd{margin:0;overflow-wrap:anywhere}
@@ -60,7 +64,9 @@ ol .c button.on::before{background:var(--cld);border-color:var(--cld)}
 .e.z{stroke:var(--zig);stroke-dasharray:1 6;stroke-linecap:round;stroke-width:3.5}
 .e.i{stroke:var(--cld);stroke-dasharray:1 7;stroke-linecap:round;stroke-width:3}
 .e.p{stroke:var(--loc);opacity:.7}
-svg.run .e{opacity:.16}svg.run .e.on{opacity:1;stroke-width:5}
+/* a link the map assumes is thin, whatever its kind */
+.e.g{stroke-width:1.25}
+svg.run .e{opacity:.16}svg.run .e.on{opacity:1;stroke-width:5}svg.run .e.g.on{stroke-width:2}
 .n{cursor:pointer;transition:opacity .3s}svg.run .n:not(.on){opacity:.4}
 .hit{fill:transparent}.nd{fill:var(--panel);stroke-width:3}
 .zc .nd{stroke:var(--cld)}.zr .nd{stroke:var(--ink)}.zs .nd{stroke:var(--loc)}.zd .nd{stroke:var(--wifi)}
@@ -121,6 +127,8 @@ const HFE_I18N = {
   out:'esce di casa',in:'resta in casa',steps:'passi',step:'Passo',of:'di',outside:'fuori casa ↑',inside:'in casa ↓',
   via:n=>n?`Ci passa in ${n} scenari`:'Nessuno scenario passa di qui',
   leg:['Cavo','Wi-Fi','Zigbee','Internet','Dentro il server','Resta in casa','Esce di casa'],
+  sure:{read:'letto',guess:'probabile',unread:'non letto'},sureL:['Tratto probabile','Parte non letta'],partly:'in parte non letto',
+  sureT:{read:'Letto dalla configurazione',guess:'Passa da un collegamento che la mappa suppone',unread:'Una parte si decide mentre gira o non si può leggere'},
   expShow:'Mostra sulla mappa',expHide:'Togli dalla mappa',
   layEdit:'Modifica il layout',laySave:'Salva',layReset:'Layout automatico',layCancel:'Annulla',
   layHint:'Trascina i nodi. Un tocco senza spostare cambia il lato dell\'etichetta. Frecce della tastiera: sposta il nodo selezionato.',
@@ -137,6 +145,8 @@ const HFE_I18N = {
   out:'leaves the house',in:'stays local',steps:'steps',step:'Step',of:'of',outside:'internet ↑',inside:'home ↓',
   via:n=>n?`Used by ${n} flows`:'No flow passes here',
   leg:['Cable','Wi-Fi','Zigbee','Internet','Inside the server','Stays local','Leaves the house'],
+  sure:{read:'read',guess:'likely',unread:'not read'},sureL:['Likely link','Part not read'],partly:'partly not read',
+  sureT:{read:'Read from the configuration',guess:'Goes over a link the map assumes',unread:'Part of it is decided while it runs or cannot be read'},
   expShow:'Show on the map',expHide:'Remove from the map',
   layEdit:'Edit layout',laySave:'Save',layReset:'Automatic layout',layCancel:'Cancel',
   layHint:'Drag the nodes. A tap without moving changes the side of the label. Keyboard: arrow keys move the selected node.',
@@ -252,10 +262,10 @@ ${c.title ? `<h1>${esc(c.title)}</h1>` : ''}<p class="lead">${esc(c.intro || t.l
 ${this.groups.length > 1 ? `<div class="tabs" role="tablist">${this.groups.map(g => `<button class="tab" role="tab" type="button" data-g="${esc(g)}">${esc(gl(g))}</button>`).join('')}</div>` : '<div style="height:14px"></div>'}
 ${this._secHtml()}<nav class="cards" aria-label="${t.scen}"></nav><p class="hint">${esc(t.hint)}</p>
 <div class="main"><div class="figw"><div class="lay"></div><div class="mapw"></div>
-<div class="leg"><span><i style="border-color:var(--mute)"></i>${t.leg[0]}</span><span><i style="border-top-style:dashed;border-color:var(--wifi)"></i>${t.leg[1]}</span><span><i style="border-top-style:dotted;border-color:var(--zig)"></i>${t.leg[2]}</span><span><i style="border-top-style:dotted;border-color:var(--cld)"></i>${t.leg[3]}</span><span><i style="border-color:var(--loc)"></i>${t.leg[4]}</span><span><i class="dt" style="background:var(--loc)"></i>${t.leg[5]}</span><span><i class="dt" style="background:var(--cld)"></i>${t.leg[6]}</span></div>
+<div class="leg"><span><i style="border-color:var(--mute)"></i>${t.leg[0]}</span><span><i style="border-top-style:dashed;border-color:var(--wifi)"></i>${t.leg[1]}</span><span><i style="border-top-style:dotted;border-color:var(--zig)"></i>${t.leg[2]}</span><span><i style="border-top-style:dotted;border-color:var(--cld)"></i>${t.leg[3]}</span><span><i style="border-color:var(--loc)"></i>${t.leg[4]}</span><span><i class="dt" style="background:var(--loc)"></i>${t.leg[5]}</span><span><i class="dt" style="background:var(--cld)"></i>${t.leg[6]}</span>${this._sureKey()}</div>
 <div class="ni" role="dialog"><button class="nix" type="button" aria-label="${t.close}">×</button><h4></h4><p class="s"></p><p class="o"></p><p class="d"></p><div class="mem"></div><div class="nf"></div><h5></h5><div class="nil"></div></div></div>
 <div class="ctl"><div class="cnt"><span class="cn"></span><b></b></div><button class="btn prev" type="button" aria-label="${t.prev}">${HFE_ICO.prev}</button><button class="btn pl" type="button"></button><button class="btn next" type="button" aria-label="${t.next}">${HFE_ICO.next}</button></div>
-<aside><h2 class="scT"></h2><p class="scS"></p><p class="off"></p><div class="step"><span class="tag"></span><h3></h3><p class="stD"></p><dl></dl></div><ol></ol></aside></div></div>`;
+<aside><h2 class="scT"></h2><p class="scS"></p><p class="off"></p><div class="step"><span class="tag"></span><span class="cf"></span><h3></h3><p class="stD"></p><dl></dl></div><ol></ol></aside></div></div>`;
     this.mapw = this.$('.mapw'); this.fig = this.$('.figw'); this.wrap = this.$('.wrap');
     this.root.querySelectorAll('.tab').forEach(b => b.onclick = () => this.cards(b.dataset.g));
     this.$('.cards').onclick = e => { const b = e.target.closest('.chip'); if (b) this.sel(+b.dataset.i, true); };
@@ -362,11 +372,11 @@ ${this._secHtml()}<nav class="cards" aria-label="${t.scen}"></nav><p class="hint
     const by = this.by;
     let h = this.c.nodes.some(n => n.zone == 'cloud') ? `<line class="bd" x1="10" y1="${by}" x2="${W - 10}" y2="${by}"/><text class="bt" x="${W - 10}" y="${by - 8}" text-anchor="end">${t.outside}</text><text class="bt" x="${W - 10}" y="${by + f2 + 6}" text-anchor="end">${t.inside}</text>` : '';
     h += this.B.map(b => `<rect class="bx" x="${b[0]}" y="${b[1]}" width="${b[2]}" height="${b[3]}" rx="14"/><text class="bxt" x="${b[0] + 12}" y="${b[1] + f2 + 4}">${esc(b[4])}</text>`).join('');
-    h += (this.c.edges || []).map(([a, b, k]) => { const p = P[a], q = P[b]; if (!p || !q) return ''; return `<line class="e ${esc(MC[k] || k)}" data-k="${esc(key(a, b))}" data-a="${esc(a)}" data-b="${esc(b)}" x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}"/>`; }).join('');
+    h += (this.c.edges || []).map(([a, b, k, c]) => { const p = P[a], q = P[b]; if (!p || !q) return ''; return `<line class="e ${esc(MC[k] || k)}${c == 'guess' ? ' g' : ''}" data-k="${esc(key(a, b))}" data-a="${esc(a)}" data-b="${esc(b)}" x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}"/>`; }).join('');
     h += [...(this._exp || [])].map(id => this._sat(id, f2)).join('');
     h += this.c.nodes.map(n => { const p = P[n.id]; if (!p) return ''; const [x, y, pos] = p, l = this.lab(x, y, pos || 'd', R, f1, f2);
       return `<g class="n z${ZC[n.zone] || 'd'}${n.risk ? ' rk-' + esc(n.risk) : ''}" data-id="${esc(n.id)}" tabindex="0" role="button" aria-label="${esc(n.name)}"><circle class="hit" cx="${x}" cy="${y}" r="${R + 12}"/><circle class="nd" cx="${x}" cy="${y}" r="${R}"/><circle class="core" cx="${x}" cy="${y}" r="${R * .36}"/><rect class="pill" rx="6"/><text class="t1" x="${l[0]}" y="${l[1]}" text-anchor="${l[4]}">${esc(n.name)}</text><text class="t2" x="${l[2]}" y="${l[3]}" text-anchor="${l[4]}">${esc(n.sub)}</text></g>`; }).join('');
-    h += `<g class="pk" style="display:none"><circle class="halo" r="${R * 1.15}"/><circle class="dot" r="${R * .55}"/></g>`;
+    h += `<g class="pk" style="display:none"><circle class="halo" r="${R * 1.15}"/><circle class="dot" r="${R * .55}"/><text class="q" style="font-size:${R * .9}px">?</text></g>`;
     // whole SVG built by the HTML parser: the most Safari-friendly way
     this.mapw.innerHTML = `<svg class="map" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${t.map}" style="height:${Math.round(fw * H / W)}px;--f1:${f1}px;--f2:${f2}px">${h}</svg>`;
     const svg = this.svg = this.mapw.querySelector('svg');
@@ -388,13 +398,29 @@ ${this._secHtml()}<nav class="cards" aria-label="${t.scen}"></nav><p class="hint
     try { this._h && this._h.callService('system_log', 'write', {message: msg, level: 'warning', logger: 'home_flow_explorer'}); } catch (e) {}
   }
   isOut(s) { return !!s.out; }
+  // how sure the map is of a step: generated steps say "read" or "unread", and a read step over an assumed link is only likely.
+  // Steps written by hand say nothing, and neither does the card.
+  static certainty(s, edges) {
+    if (s.certainty == 'unread') return 'unread';
+    if (s.certainty != 'read') return '';
+    const g = new Set((edges || []).filter(e => e[3] == 'guess').map(e => key(e[0], e[1])));
+    return s.path.some((p, i) => i && g.has(key(s.path[i - 1], p))) ? 'guess' : 'read';
+  }
+  _sure(s) { return HomeFlowExplorer.certainty(s, this.c.edges); }
+  // where a flow ends up: 'out', 'in', or 'na' when nothing seen leaves the house but a part was not read
+  static reach(c) { return c.out || c.steps.some(s => s.out) ? 'out' : c.steps.some(s => s.certainty == 'unread') ? 'na' : 'in'; }
+  _sureKey() {
+    const all = new Set(this.S.flatMap(c => c.steps.map(s => this._sure(s)))), L = this.t.sureL;
+    return ((this.c.edges || []).some(e => e[3] == 'guess') ? `<span><i class="gl" style="border-top-color:var(--mute)"></i>${L[0]}</span>` : '') + (all.has('unread') ? `<span><b class="q">?</b>${L[1]}</span>` : '');
+  }
   mark() {
     const s = this.cur().steps[this.si], p = s.path, ks = new Set();
     for (let i = 0; i < p.length - 1; i++) ks.add(key(p[i], p[i + 1]));
     this.svg.classList.add('run');
     this.svg.querySelectorAll('.e').forEach(e => e.classList.toggle('on', ks.has(e.dataset.k)));
     this.svg.querySelectorAll('g.n').forEach(g => g.classList.toggle('on', p.includes(g.dataset.id)));
-    this.svg.style.setProperty('--pk', s.out ? 'var(--cld)' : 'var(--loc)');
+    this.svg.querySelector('.pk').classList.toggle('un', this._sure(s) == 'unread');
+    this.svg.style.setProperty('--pk', s.out ? 'var(--cld)' : s.certainty == 'unread' ? 'var(--mute)' : 'var(--loc)');
   }
   at(t) {
     const Q = this.cur().steps[this.si].path.map(id => this.P[id]).filter(Boolean); if (!Q.length) return [0, 0]; if (Q.length < 2) return Q[0];
@@ -416,7 +442,8 @@ ${this._secHtml()}<nav class="cards" aria-label="${t.scen}"></nav><p class="hint
   _panel() {
     const c = this.cur(), s = c.steps[this.si], t = this.t;
     this.$('.cn').textContent = `${t.step} ${this.si + 1} ${t.of} ${c.steps.length}`; this.$('.cnt b').textContent = s.title;
-    const k = this.$('.tag'); k.textContent = s.out ? t.out : t.in; k.className = 'tag' + (s.out ? ' c' : '');
+    const k = this.$('.tag'); k.textContent = s.out ? t.out : t.in; k.className = 'tag' + (s.out ? ' c' : ''); k.hidden = !s.out && s.certainty == 'unread';
+    const q = this._sure(s), cf = this.$('.cf'); cf.textContent = q ? t.sure[q] : ''; cf.className = 'cf ' + q; cf.title = q ? t.sureT[q] : '';
     this.$('.step h3').textContent = s.title; this.$('.stD').textContent = s.text || '';
     this.$('dl').innerHTML = (s.data || []).map(r => `<div><dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd></div>`).join('');
     this.$('dl').style.display = (s.data || []).length ? '' : 'none';
@@ -427,15 +454,15 @@ ${this._secHtml()}<nav class="cards" aria-label="${t.scen}"></nav><p class="hint
   cards(g) {
     this.grp = g; const t = this.t; this._secMode();
     this.root.querySelectorAll('.tab').forEach(b => b.setAttribute('aria-selected', b.dataset.g == g));
-    this.$('.cards').innerHTML = this.S.map((c, i) => { if ((c.group || 'gesti') != g) return ''; const o = c.steps.some(s => s.out);
-      return `<button class="chip ${o ? 'c' : 'l'}" type="button" data-i="${i}" aria-pressed="${i == this.sc}">${esc(c.title)}<small>${o ? t.out : t.in} · ${c.steps.length} ${t.steps}</small></button>`; }).join('');
+    this.$('.cards').innerHTML = this.S.map((c, i) => { if ((c.group || 'gesti') != g) return ''; const o = HomeFlowExplorer.reach(c), un = c.steps.some(s => s.certainty == 'unread'), txt = [o == 'out' ? t.out : o == 'in' ? t.in : '', `${c.steps.length} ${t.steps}`, un ? t.partly : ''].filter(Boolean).join(' · ');
+      return `<button class="chip ${{out: 'c', in: 'l', na: 'na'}[o]}" type="button" data-i="${i}" aria-pressed="${i == this.sc}">${esc(c.title)}<small>${txt}</small></button>`; }).join('');
   }
   sel(i, auto) {
-    this.sc = i; this.si = 0; this.playing = auto; const c = this.cur(), o = c.steps.some(s => s.out);
+    this.sc = i; this.si = 0; this.playing = auto; const c = this.cur(), o = HomeFlowExplorer.reach(c);
     if ((c.group || 'gesti') != this.grp) this.cards(c.group || 'gesti'); else this.root.querySelectorAll('.chip').forEach(b => b.setAttribute('aria-pressed', +b.dataset.i == i));
     this.$('.scT').textContent = c.title; this.$('.scS').textContent = c.summary || '';
-    const off = this.$('.off'); off.textContent = c.offline || ''; off.className = 'off' + (o ? '' : ' l'); off.style.display = c.offline ? '' : 'none';
-    this.$('ol').innerHTML = c.steps.map((s, j) => `<li class="${s.out ? 'c' : 'l'}"><button type="button" data-i="${j}">${esc(s.title)}</button></li>`).join('');
+    const off = this.$('.off'); off.textContent = c.offline || ''; off.className = 'off' + ({out: '', in: ' l', na: ' na'}[o]); off.style.display = c.offline ? '' : 'none';
+    this.$('ol').innerHTML = c.steps.map((s, j) => `<li class="${s.out ? 'c' : 'l'}"><button type="button" data-i="${j}">${esc(s.title)}${['guess', 'unread'].includes(this._sure(s)) ? `<span class="cm">${this.t.sure[this._sure(s)]}</span>` : ''}</button></li>`).join('');
     this.go(0);
   }
   // a group opened on the map: its devices in a ring around the node (not part of any flow)

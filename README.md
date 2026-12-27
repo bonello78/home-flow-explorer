@@ -125,6 +125,20 @@ Tapping a node says how it got on the map:
 
 An integration node with devices lists them when you tap it. Where the same device is also registered in a second integration (a Hue lamp that is also in HomeKit Device, say) the list says so, and so does the node's description.
 
+### How sure each step is
+
+Every step of a generated flow says how much of it was actually read:
+
+| Mark | Meaning | On the map |
+|---|---|---|
+| **read** | taken from the configuration | the packet moves over normal lines |
+| **likely** | it goes over a link Home Assistant does not describe, so the map assumes it: devices and phones on Wi-Fi, network gear on a cable to the router | the line is thin |
+| **not read** | decided while the flow runs, or somewhere the map does not open: templates, targets given by area, floor or label, scripts, scenes, groups, function nodes | the packet carries a question mark |
+
+A flow only says "works without internet" when all its triggers and actions were read. That includes the ones without a step of their own, since a flow shows at most three actions. If a part was not read, the text says that it is not known.
+
+An assumed link stops being one when you list it yourself under `edges` in the card, for example `[router, grp_shelly, cable]`. Steps you write by hand carry no mark.
+
 ### Moving nodes: saved layout
 
 The map places nodes by itself. To put some of them where you want, press **Edit layout** above the map, drag the nodes and press **Save**. A tap on a node without moving it changes the side its label sits on; with the keyboard, the arrow keys move the focused node by a small step.

@@ -284,3 +284,28 @@ async def test_export_includes_node_red_and_caches_the_read(hass, aioclient_mock
     assert any(s["group"] == "nodered" for s in out["scenarios"])
     assert any(n["id"] == "nodered" for n in out["nodes"])
     assert aioclient_mock.call_count == 1  # the sensors and the export share one read
+
+
+def _nr_flow(*nodes):
+    """The scenario of one chain: an inject node wired to `nodes`, one after the other."""
+    raw = [{"id": "t", "type": "tab", "label": "T"}, {"id": "i", "z": "t", "type": "inject", "wires": [["n0"]]}]
+    raw += [{"id": f"n{k}", "z": "t", "wires": [[f"n{k + 1}"]], **n} for k, n in enumerate(nodes)]
+    snap = _snap(devices=[_dev("l", "Lamp", "shelly")], entities=[_ent("light.lamp", "l", "shelly")], nodered=parse_flows(raw),
+                 integrations={"shelly": {"name": "Shelly", "iot_class": "local_push"}})
+    out = build(snap, {**OPTS, "nodered_url": "http://192.0.2.1:1880"})
+    return next(s for s in out["scenarios"] if s["group"] == "nodered")
+
+
+def test_current_call_service_nodes_are_read():
+    s = _nr_flow({"type": "api-call-service", "action": "light.turn_on", "entityId": ["light.lamp"]})
+    assert s["offline"] == "Works without internet."
+    assert {st["certainty"] for st in s["steps"]} == {"read"}
+
+
+def test_what_node_red_hides_is_not_promised():
+    for node in ({"type": "function"}, {"type": "api-call-service", "action": "light.turn_on", "areaId": ["kitchen"]},
+                 {"type": "api-call-service", "action": "script.night"},
+                 {"type": "api-call-service", "domain": "{{msg.d}}", "service": "x"}):
+        s = _nr_flow({"type": "api-call-service", "action": "light.turn_on", "entityId": ["light.lamp"]}, node)
+        assert "not known" in s["offline"], node
+        assert "unread" in {st["certainty"] for st in s["steps"]}, node
