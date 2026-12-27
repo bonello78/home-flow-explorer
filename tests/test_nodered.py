@@ -232,7 +232,7 @@ async def test_fetch_flows_unreachable_and_bad_answer(hass, aioclient_mock):
     aioclient_mock.get("http://nr.local:1880/flows", text="<html>")
     with pytest.raises(NodeRedError) as err:
         await async_fetch_flows(hass, "http://nr.local:1880")
-    assert err.value.reason == "format"
+    assert err.value.reason == "page"
 
 
 async def test_options_step_checks_and_keeps_credentials_out_of_export(hass, aioclient_mock):
@@ -357,3 +357,32 @@ def test_basic_header_matches_base64():
     from custom_components.home_flow_explorer.nodered import _basic
     for u, p in [("me", "pw"), ("a", "b"), ("user", "pässwörd:with:colons"), ("", "")]:
         assert _basic(u, p) == "Basic " + base64.b64encode(f"{u}:{p}".encode()).decode()
+
+
+async def test_fetch_flows_token_page_or_redirect_falls_back_to_basic(hass, aioclient_mock):
+    aioclient_mock.post("http://nr.local:1880/auth/token", text="<html>login</html>")
+    aioclient_mock.get("http://nr.local:1880/flows", json=FLOWS)
+    assert await async_fetch_flows(hass, "http://nr.local:1880", "me", "pw") == FLOWS
+    assert aioclient_mock.mock_calls[-1][3]["Authorization"] == "Basic bWU6cHc="
+    aioclient_mock.clear_requests()
+    aioclient_mock.post("http://nr.local:1880/auth/token", status=302, headers={"Location": "/login"})
+    aioclient_mock.get("http://nr.local:1880/flows", json=FLOWS)
+    assert await async_fetch_flows(hass, "http://nr.local:1880", "me", "pw") == FLOWS
+
+
+async def test_fetch_flows_redirect_is_login_and_page_is_page(hass, aioclient_mock):
+    aioclient_mock.get("http://nr.local:1880/flows", status=302, headers={"Location": "/login"})
+    with pytest.raises(NodeRedError) as err:
+        await async_fetch_flows(hass, "http://nr.local:1880")
+    assert err.value.reason == "login"
+    aioclient_mock.clear_requests()
+    aioclient_mock.get("http://nr.local:1880/flows", text="<!DOCTYPE html><html></html>", headers={"Content-Type": "text/html"})
+    with pytest.raises(NodeRedError) as err:
+        await async_fetch_flows(hass, "http://nr.local:1880")
+    assert err.value.reason == "page"
+
+
+async def test_fetch_flows_json_that_is_not_flows_is_format(hass, aioclient_mock):
+    aioclient_mock.get("http://nr.local:1880/flows", json={"nope": 1})
+    with pytest.raises(NodeRedError):
+        parse_flows(await async_fetch_flows(hass, "http://nr.local:1880"))

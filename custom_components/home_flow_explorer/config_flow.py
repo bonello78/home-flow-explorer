@@ -316,7 +316,7 @@ class HomeFlowExplorerOptionsFlow(OptionsFlow):
                     parse_flows(await async_fetch_flows(self.hass, url, user, password, verify_tls=not no_tls))
                 except NodeRedError as err:
                     errors["base"] = {"login": "nodered_login", "unreachable": "nodered_unreachable", "tls": "nodered_tls",
-                                          "plain_http": "nodered_plain_http", "status": "nodered_status"}.get(err.reason, "nodered_unexpected")
+                                          "plain_http": "nodered_plain_http", "page": "nodered_page", "status": "nodered_status"}.get(err.reason, "nodered_unexpected")
                 if not errors:
                     self._opts.update({CONF_NODERED_URL: url.rstrip("/"), CONF_NODERED_USER: user, CONF_NODERED_PASSWORD: password})
                     self._opts[CONF_NODERED_NO_TLS_CHECK] = no_tls

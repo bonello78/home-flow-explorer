@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.7.2
+
+Node-RED app, second try.
+
+Fixes:
+
+- A redirect is no longer followed. The Node-RED app sends you to a login page when it does not like the login; that page used to be taken for an answer and ended in "answered, but not with a list of flows".
+- With a user and password, Basic login is used whenever the token request does not give a token, whatever it answered.
+- A web page where the flows should be now has its own message, and "needs a login" is reported when the app redirects to one.
+
 ## 2.7.1
 
 Reading Node-RED from the Supervisor's Node-RED app.
