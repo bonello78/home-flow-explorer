@@ -10,11 +10,14 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import re
 from typing import Any
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+
+_LOGGER = logging.getLogger(__name__)
 
 TIMEOUT = 10
 MAX_BYTES = 20 * 1024 * 1024
@@ -33,7 +36,7 @@ HOST_RE = re.compile(r"^[a-z][a-z0-9+.-]*://(?:[^/@\s]*@)?([^/:?#\s]+)(?::(\d+))
 
 
 class NodeRedError(Exception):
-    """The flows could not be read. `reason` is one of unreachable, tls, login, plain_http, status, format."""
+    """The flows could not be read. `reason` is one of unreachable, tls, login, plain_http, page, status, format."""
 
     def __init__(self, reason: str) -> None:
         super().__init__(reason)
@@ -51,7 +54,11 @@ _B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 
 def _basic(user: str, password: str) -> str:
     """`Authorization` value for HTTP Basic. Written out because the audit keeps base64 out of the integration."""
-    data = f"{user}:{password}".encode()
+    raw = f"{user}:{password}"
+    try:
+        data = raw.encode("latin-1")  # what the Supervisor's nginx and most servers decode Basic with
+    except UnicodeEncodeError:
+        data = raw.encode()
     out = ""
     for i in range(0, len(data), 3):
         chunk = data[i:i + 3]
@@ -72,34 +79,52 @@ async def async_fetch_flows(hass: HomeAssistant, url: str, username: str = "", p
     if not valid_url(base):
         raise NodeRedError("unreachable")
     session = async_get_clientsession(hass)
-    opts: dict[str, Any] = {} if verify_tls or not base.lower().startswith("https://") else {"ssl": False}
-    headers: dict[str, str] = {}
+    opts: dict[str, Any] = {"allow_redirects": False}  # a redirect is a login page in front, not an answer
+    if not verify_tls and base.lower().startswith("https://"):
+        opts["ssl"] = False
+    headers: dict[str, str] = {"Accept": "application/json"}
     token = None
     try:
         async with asyncio.timeout(TIMEOUT):
             if username:
-                async with session.post(f"{base}/auth/token", data={
-                        "client_id": "node-red-admin", "grant_type": "password", "scope": "*",
-                        "username": username, "password": password}, **opts) as resp:
-                    if resp.status == 200:
-                        token = (await resp.json(content_type=None)).get("access_token")
-                        if not token:
-                            raise NodeRedError("login")
-                        headers["Authorization"] = f"Bearer {token}"
-                    elif resp.status in (400, 401, 403, 404, 405):
-                        # no token endpoint, or a login in front of it: try the name and password as Basic
-                        headers["Authorization"] = _basic(username, password)
-                    else:
-                        raise NodeRedError("status")
+                # Node-RED's own login gives a token. Anything else (no such endpoint, a page, a redirect, a refusal)
+                # means a login sits in front of it, as with the Supervisor's Node-RED app: use Basic instead.
+                try:
+                    async with session.post(f"{base}/auth/token", data={
+                            "client_id": "node-red-admin", "grant_type": "password", "scope": "*",
+                            "username": username, "password": password}, headers=headers, **opts) as resp:
+                        if resp.status == 200:
+                            data = await resp.json(content_type=None)
+                            token = data.get("access_token") if isinstance(data, dict) else None
+                except Exception as err:  # noqa: BLE001 - not JSON, no endpoint: Basic below
+                    if _is_tls_error(err):
+                        raise
+                if token:
+                    headers["Authorization"] = f"Bearer {token}"
+                else:
+                    headers["Authorization"] = _basic(username, password)
             try:
                 async with session.get(f"{base}/flows", headers=headers, **opts) as resp:
+                    if resp.status in (301, 302, 303, 307, 308):
+                        raise NodeRedError("login")
                     if resp.status in (401, 403):
                         raise NodeRedError("login")
                     if resp.status == 400 and base.lower().startswith("http://"):
                         raise NodeRedError("plain_http")  # what a TLS port answers to a plain request
                     if resp.status != 200:
                         raise NodeRedError("status")
-                    body = await resp.content.read(MAX_BYTES + 1)
+                    ctype = (resp.headers.get("Content-Type") or "").lower()
+                    # read() hands back only what has arrived so far, so read to the end (or to the limit)
+                    chunks, size = [], 0
+                    async for chunk in resp.content.iter_chunked(65536):
+                        chunks.append(chunk)
+                        size += len(chunk)
+                        if size > MAX_BYTES:
+                            break
+                    body = b"".join(chunks)
+                    _LOGGER.debug("Node-RED /flows: HTTP %s, %s, %s bytes", resp.status, ctype or "no content type", len(body))
+                    if "html" in ctype or body.lstrip()[:1] == b"<":
+                        raise NodeRedError("page")
             finally:
                 if token:
                     try:

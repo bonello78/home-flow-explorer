@@ -163,6 +163,7 @@
       "nodered_login": "Node-RED non ha accettato utente e password.",
       "nodered_tls": "Il certificato https non è stato accettato. Usa il nome per cui è stato emesso, oppure disattiva il controllo del certificato per questo indirizzo.",
       "nodered_plain_http": "Il server ha rifiutato una richiesta http semplice. Se Node-RED ha SSL attivo, l'indirizzo deve iniziare con https://.",
+      "nodered_page": "Node-RED ha risposto con una pagina web, non con i flussi. Probabilmente davanti c'è un login: inserisci utente e password di Home Assistant.",
       "nodered_status": "Node-RED ha risposto con un errore invece dei flussi. Controlla indirizzo e porta.",
       "nodered_unexpected": "Node-RED ha risposto, ma non con un elenco di flussi."
     }

@@ -27,7 +27,7 @@ async def async_nodered(hass: HomeAssistant, opts: dict[str, Any]) -> dict[str, 
     url = (opts.get(CONF_NODERED_URL) or "").strip()
     if not url:
         return None
-    key = (url, opts.get(CONF_NODERED_USER) or "", bool(opts.get(CONF_NODERED_NO_TLS_CHECK)))
+    key = (url, opts.get(CONF_NODERED_USER) or "", opts.get(CONF_NODERED_PASSWORD) or "", bool(opts.get(CONF_NODERED_NO_TLS_CHECK)))
     cache = hass.data.setdefault(f"{DOMAIN}_nodered", {})
     hit = cache.get("hit")
     now = dt_util.utcnow()
