@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.7.1
+
+Reading Node-RED from the Supervisor's Node-RED app.
+
+Fixes:
+
+- With a user and password, Node-RED is now also tried with plain HTTP Basic login when it has no token endpoint. The Node-RED app answers that way, because Home Assistant's own login sits in front of it.
+- The options say what went wrong instead of "answered, but not with a list of flows": a certificate that was not accepted, a plain `http://` address sent to a port that wants `https://`, or an error answer.
+
+New:
+
+- Node-RED options: **Do not check the certificate**, off by default and only used for an `https://` address. The Node-RED app's certificate rarely matches an IP address.
+
+Not tried against a real Node-RED app yet.
+
 ## 2.7.0
 
 The map says how sure it is, and stops promising what it has not checked.

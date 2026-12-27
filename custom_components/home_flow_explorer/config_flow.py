@@ -11,6 +11,7 @@ import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
 from homeassistant.core import callback
 from homeassistant.helpers.selector import (
+    BooleanSelector,
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
@@ -35,6 +36,7 @@ from .const import (
     CONF_LAYOUT,
     CONF_MAX_AUTOMATIONS,
     CONF_MAX_GESTURES,
+    CONF_NODERED_NO_TLS_CHECK,
     CONF_NODERED_PASSWORD,
     CONF_NODERED_URL,
     CONF_NODERED_USER,
@@ -302,24 +304,28 @@ class HomeFlowExplorerOptionsFlow(OptionsFlow):
             url = (user_input.get(CONF_NODERED_URL) or "").strip()
             user = (user_input.get(CONF_NODERED_USER) or "").strip()
             password = user_input.get(CONF_NODERED_PASSWORD) or ""
+            no_tls = bool(user_input.get(CONF_NODERED_NO_TLS_CHECK))
             if not url:
-                for k in (CONF_NODERED_URL, CONF_NODERED_USER, CONF_NODERED_PASSWORD):
+                for k in (CONF_NODERED_URL, CONF_NODERED_USER, CONF_NODERED_PASSWORD, CONF_NODERED_NO_TLS_CHECK):
                     self._opts.pop(k, None)
                 return self.async_create_entry(data=self._opts)
             if not valid_url(url):
                 errors[CONF_NODERED_URL] = "invalid_url"
             else:
                 try:
-                    parse_flows(await async_fetch_flows(self.hass, url, user, password))
+                    parse_flows(await async_fetch_flows(self.hass, url, user, password, verify_tls=not no_tls))
                 except NodeRedError as err:
-                    errors["base"] = {"login": "nodered_login", "unreachable": "nodered_unreachable"}.get(err.reason, "nodered_unexpected")
+                    errors["base"] = {"login": "nodered_login", "unreachable": "nodered_unreachable", "tls": "nodered_tls",
+                                          "plain_http": "nodered_plain_http", "status": "nodered_status"}.get(err.reason, "nodered_unexpected")
                 if not errors:
                     self._opts.update({CONF_NODERED_URL: url.rstrip("/"), CONF_NODERED_USER: user, CONF_NODERED_PASSWORD: password})
+                    self._opts[CONF_NODERED_NO_TLS_CHECK] = no_tls
                     return self.async_create_entry(data=self._opts)
         schema = vol.Schema({
             vol.Optional(CONF_NODERED_URL, default=url): TextSelector(TextSelectorConfig(type=TextSelectorType.URL)),
             vol.Optional(CONF_NODERED_USER, default=user): TextSelector(),
             vol.Optional(CONF_NODERED_PASSWORD, default=""): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
+            vol.Optional(CONF_NODERED_NO_TLS_CHECK, default=bool(cur.get(CONF_NODERED_NO_TLS_CHECK))): BooleanSelector(),
         })
         return self.async_show_form(step_id="nodered", data_schema=schema, errors=errors)
 

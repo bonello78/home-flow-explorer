@@ -309,3 +309,51 @@ def test_what_node_red_hides_is_not_promised():
         s = _nr_flow({"type": "api-call-service", "action": "light.turn_on", "entityId": ["light.lamp"]}, node)
         assert "not known" in s["offline"], node
         assert "unread" in {st["certainty"] for st in s["steps"]}, node
+
+
+async def test_fetch_flows_basic_login_when_there_is_no_token_endpoint(hass, aioclient_mock):
+    aioclient_mock.post("http://nr.local:1880/auth/token", status=401)
+    aioclient_mock.get("http://nr.local:1880/flows", json=FLOWS)
+    assert await async_fetch_flows(hass, "http://nr.local:1880", "me", "pw") == FLOWS
+    assert aioclient_mock.mock_calls[-1][3]["Authorization"] == "Basic bWU6cHc="
+    assert [m for m, *_ in aioclient_mock.mock_calls] == ["POST", "GET"]
+
+
+async def test_fetch_flows_wrong_login_still_says_login(hass, aioclient_mock):
+    aioclient_mock.post("http://nr.local:1880/auth/token", status=401)
+    aioclient_mock.get("http://nr.local:1880/flows", status=401)
+    with pytest.raises(NodeRedError) as err:
+        await async_fetch_flows(hass, "http://nr.local:1880", "me", "bad")
+    assert err.value.reason == "login"
+
+
+async def test_fetch_flows_plain_http_to_a_tls_port(hass, aioclient_mock):
+    aioclient_mock.get("http://nr.local:1880/flows", status=400)
+    with pytest.raises(NodeRedError) as err:
+        await async_fetch_flows(hass, "http://nr.local:1880")
+    assert err.value.reason == "plain_http"
+    aioclient_mock.clear_requests()
+    aioclient_mock.get("https://nr.local:1880/flows", status=400)
+    with pytest.raises(NodeRedError) as err:
+        await async_fetch_flows(hass, "https://nr.local:1880")
+    assert err.value.reason == "status"
+
+
+async def test_fetch_flows_certificate_error_and_opt_out(hass, aioclient_mock):
+    class SSLCertVerificationError(Exception):
+        pass
+
+    aioclient_mock.get("https://nr.local:1880/flows", exc=SSLCertVerificationError("no match"))
+    with pytest.raises(NodeRedError) as err:
+        await async_fetch_flows(hass, "https://nr.local:1880")
+    assert err.value.reason == "tls"
+    aioclient_mock.clear_requests()
+    aioclient_mock.get("https://nr.local:1880/flows", json=FLOWS)
+    assert await async_fetch_flows(hass, "https://nr.local:1880", verify_tls=False) == FLOWS
+
+
+def test_basic_header_matches_base64():
+    import base64
+    from custom_components.home_flow_explorer.nodered import _basic
+    for u, p in [("me", "pw"), ("a", "b"), ("user", "pässwörd:with:colons"), ("", "")]:
+        assert _basic(u, p) == "Basic " + base64.b64encode(f"{u}:{p}".encode()).decode()

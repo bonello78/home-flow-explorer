@@ -153,7 +153,9 @@ Tap an integration or a group such as Zigbee2MQTT and choose **Show on the map**
 
 ## Node-RED flows
 
-Set the address under Configure → **Node-RED flows**, for example `http://192.168.1.10:1880`. The address is checked when you save. Leave it empty to turn the reading off. If Node-RED asks for a login, enter the user and password: they are used to get a short-lived token, which is revoked right after the read.
+Set the address under Configure → **Node-RED flows**, for example `http://192.168.1.10:1880`. The address is checked when you save. Leave it empty to turn the reading off. If Node-RED asks for a login, enter the user and password: they are used to get a short-lived token, which is revoked right after the read. If Node-RED has no token endpoint, as in the Supervisor's Node-RED app, the same user and password are sent as HTTP Basic: use your Home Assistant login there.
+
+If Node-RED runs with SSL (the Supervisor app does when `ssl` is on), the address must start with `https://`. When its certificate does not match the address, for instance because you reach it by IP, tick **Do not check the certificate**. That skips the check for this address only and is off by default.
 
 Home Flow Explorer reads `GET /flows` from the admin API, at most once a minute, and nothing else. It never changes a flow. The address and password stay in the integration's own settings and are left out of **Export or import settings**, so an export can be pasted into a bug report.
 

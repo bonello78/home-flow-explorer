@@ -10,7 +10,7 @@ from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.loader import async_get_integrations
 from homeassistant.util import dt as dt_util
 
-from .const import CONF_NODERED_PASSWORD, CONF_NODERED_URL, CONF_NODERED_USER, DOMAIN
+from .const import CONF_NODERED_NO_TLS_CHECK, CONF_NODERED_PASSWORD, CONF_NODERED_URL, CONF_NODERED_USER, DOMAIN
 from .nodered import NodeRedError, async_fetch_flows, parse_flows
 
 _LOGGER = logging.getLogger(__name__)
@@ -27,14 +27,15 @@ async def async_nodered(hass: HomeAssistant, opts: dict[str, Any]) -> dict[str, 
     url = (opts.get(CONF_NODERED_URL) or "").strip()
     if not url:
         return None
-    key = (url, opts.get(CONF_NODERED_USER) or "")
+    key = (url, opts.get(CONF_NODERED_USER) or "", bool(opts.get(CONF_NODERED_NO_TLS_CHECK)))
     cache = hass.data.setdefault(f"{DOMAIN}_nodered", {})
     hit = cache.get("hit")
     now = dt_util.utcnow()
     if hit and hit[0] == key and (now - hit[1]).total_seconds() < NODERED_CACHE_SECONDS:
         return hit[2]
     try:
-        raw = await async_fetch_flows(hass, url, opts.get(CONF_NODERED_USER) or "", opts.get(CONF_NODERED_PASSWORD) or "")
+        raw = await async_fetch_flows(hass, url, opts.get(CONF_NODERED_USER) or "", opts.get(CONF_NODERED_PASSWORD) or "",
+                                    verify_tls=not opts.get(CONF_NODERED_NO_TLS_CHECK))
         result: dict[str, Any] = parse_flows(raw)
     except NodeRedError as err:
         result = {"error": err.reason}
