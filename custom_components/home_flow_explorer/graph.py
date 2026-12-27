@@ -49,6 +49,12 @@ HELPER_DOMAINS = {
     "input_button", "counter", "timer", "group", "template", "script", "automation",
     "scene", "schedule", "variable", "zone", "person", "sun",
 }
+# What these do is decided somewhere the map does not open.
+NESTED_DOMAINS = {"script", "scene", "group", "automation", "template"}
+# Actions and entities that never leave Home Assistant.
+LOCAL_DOMAINS = (HELPER_DOMAINS - NESTED_DOMAINS - {"person"}) | {
+    "homeassistant", "persistent_notification", "system_log", "logbook", "logger", "recorder", "frontend", "mqtt",
+}
 ZIGBEE_TECH = {"zigbee2mqtt", "zha", "deconz", "zwave"}
 # switch comes late: many integrations expose settings as switches next to the real device
 CONTROL_PRIORITY = [
@@ -180,6 +186,13 @@ T = {
         "a_s_notify": "Manda una notifica", "a_s_helper": "Aggiorna {name}", "a_t_helper": "Cambia un'entità interna di Home Assistant.",
         "a_off_local": "Funziona anche senza internet.",
         "a_off_cloud": "Senza internet non si completa: passa da {cloud}.",
+        "a_off_unknown": "Non si sa se funziona senza internet: una parte non è stata letta.",
+        "u_title": "Una parte non letta",
+        "u_text": "La mappa non sa dove arriva questa parte. Il flusso usa anche: {why}.",
+        "u_why": {"template": "valori calcolati da un modello mentre gira",
+                  "area": "destinatari indicati per area, piano, etichetta o dispositivo",
+                  "nested": "script, scene, gruppi o entità calcolate, che la mappa non apre",
+                  "other": "azioni o entità di cui non si conosce il percorso"},
         "time_at": "alle {at}", "sunrise": "all'alba", "sunset": "al tramonto",
         # security
         "sec_title_amazon": "Cosa sa Amazon", "sec_title_nabu": "Cosa passa da Nabu Casa",
@@ -358,6 +371,13 @@ T = {
         "a_s_notify": "Sends a notification", "a_s_helper": "Updates {name}", "a_t_helper": "Changes an internal Home Assistant entity.",
         "a_off_local": "Works without internet.",
         "a_off_cloud": "Does not complete without internet: it goes through {cloud}.",
+        "a_off_unknown": "Whether it works without internet is not known: part of it was not read.",
+        "u_title": "A part that was not read",
+        "u_text": "The map does not know where this part goes. The flow also uses: {why}.",
+        "u_why": {"template": "values a template works out while it runs",
+                  "area": "targets given by area, floor, label or device",
+                  "nested": "scripts, scenes, groups or calculated entities, which the map does not open",
+                  "other": "actions or entities whose path is not known"},
         "time_at": "at {at}", "sunrise": "at sunrise", "sunset": "at sunset",
         # security
         "sec_title_amazon": "What Amazon knows", "sec_title_nabu": "What goes through Nabu Casa",
@@ -539,10 +559,11 @@ class Graph:
             self.adj.setdefault(nid, set())
         return nid
 
-    def edge(self, a: str, b: str, medium: str) -> None:
+    def edge(self, a: str, b: str, medium: str, guess: bool = False) -> None:
+        """`guess`: Home Assistant does not say how these two are linked, the map assumes it."""
         if a == b or b in self.adj.get(a, set()):
             return
-        self.edges.append([a, b, medium])
+        self.edges.append([a, b, medium, "guess"] if guess else [a, b, medium])
         self.adj.setdefault(a, set()).add(b)
         self.adj.setdefault(b, set()).add(a)
 
@@ -657,7 +678,7 @@ def build(snap: dict, opts: dict) -> dict:
             g.node(nid, name=_short(d["name"], 16), sub=_short(d.get("model") or iname(dom), 16),
                    zone="server" if is_nas else "net",
                    info=(t["nas_info"] if is_nas else t["infra_info"]).format(name=iname(dom)), **extra)
-            g.edge(nid, router_id, "cable")
+            g.edge(nid, router_id, "cable", guess=True)
             infra_ids[d["id"]] = nid
 
     wifi = opts.get(CONF_WIFI) or ""
@@ -853,7 +874,7 @@ def build(snap: dict, opts: dict) -> dict:
         if tech in zig_hub:
             g.edge(zig_hub[tech], nid, "zigbee")
         else:
-            g.edge(wifi, nid, "wifi")
+            g.edge(wifi, nid, "wifi", guess=True)
         cloud = cloud_of(grp)
         if cloud and tech not in ZIGBEE_TECH:
             g.node(cloud, name=_short(SHORT_NAMES.get(dom) or iname(dom), 12), sub=t["cloud_sub"], zone="cloud",
@@ -870,7 +891,7 @@ def build(snap: dict, opts: dict) -> dict:
         mixed = any(p["kind"] != "phone" for p in phones)
         g.node("phones", name=t["phones_mixed"] if mixed else t["phones"], sub=f"×{len(phones)}", zone="device",
                info=t["phones_info"].format(names=", ".join(pn)))
-        g.edge(wifi, "phones", "wifi")
+        g.edge(wifi, "phones", "wifi", guess=True)
 
     # ---------------- helpers for scenarios ----------------
     def ent_device(eid: str) -> dict | None:
@@ -893,6 +914,35 @@ def build(snap: dict, opts: dict) -> dict:
             return d["name"]
         e = ent_by_id.get(eid)
         return (e or {}).get("name") or eid.split(".", 1)[-1].replace("_", " ")
+
+    def platform_reach(domain: str | None) -> tuple[str | None, str | None]:
+        """(cloud it goes through, reason it cannot be told). Both None: it stays in the house."""
+        if domain in NESTED_DOMAINS:
+            return None, "nested"
+        if domain in LOCAL_DOMAINS:
+            return None, None
+        cls = (integrations.get(domain or "") or {}).get("iot_class") or ""
+        if cls.startswith("cloud"):
+            return iname(domain), None
+        if cls.startswith("local"):
+            return None, None
+        return None, "nested" if cls == "calculated" else "other"
+
+    def group_reach(grp: dict) -> tuple[str | None, str | None]:
+        return (cloud_name(grp) if grp.get("cloud") else None), None
+
+    def ent_reach(eid: str) -> tuple[str | None, str | None]:
+        gp = ent_group(eid)
+        if gp:
+            return group_reach(gp)
+        dom = eid.split(".")[0]
+        if dom in NESTED_DOMAINS or dom in LOCAL_DOMAINS:
+            return platform_reach(dom)
+        return platform_reach((ent_by_id.get(eid) or {}).get("platform"))
+
+    def dev_reach(did: str) -> tuple[str | None, str | None]:
+        gp = group_of(devices.get(did))
+        return group_reach(gp) if gp else platform_reach((devices.get(did) or {}).get("domain"))
 
     def to_device(grp: dict) -> list[str]:
         tech = grp["tech"]
@@ -971,6 +1021,16 @@ def build(snap: dict, opts: dict) -> dict:
         return {"cover": "cover.open_cover", "climate": "climate.set_temperature", "lock": "lock.unlock",
                 "valve": "valve.open_valve", "vacuum": "vacuum.start", "lawn_mower": "lawn_mower.start_mowing"
                 }.get(domain, f"{domain}.turn_on")
+
+    def unread_step(node: str, why: set[str]) -> dict:
+        return {"title": t["u_title"], "path": [node], "certainty": "unread",
+                "text": t["u_text"].format(why="; ".join(t["u_why"][k] for k in t["u_why"] if k in why))}
+
+    def offline_text(clouds: list[str], unread: bool) -> str:
+        """Only say that a flow works without internet when all of it was read."""
+        if clouds:
+            return t["a_off_cloud"].format(cloud=", ".join(clouds))
+        return t["a_off_unknown"] if unread else t["a_off_local"]
 
     scenarios: list[dict] = []
 
@@ -1129,7 +1189,18 @@ def build(snap: dict, opts: dict) -> dict:
         autos = autos[:max_a]
     for score, a, res, trig_groups, act_groups, helpers, notifies in autos:
         steps = []
-        out_clouds: list[str] = []
+        # every trigger and action counts here, also the ones there is no room to show
+        reach = [ent_reach(x) for x in res["trigger_entities"]] + [dev_reach(x) for x in res["trigger_devices"]]
+        for i, (svc, eids, dids) in enumerate(res["actions"]):
+            if svc in notifies:
+                continue
+            reach += [ent_reach(x) for x in eids] + [dev_reach(x) for x in dids]
+            if not eids and not dids and i not in res["vague"]:
+                reach.append(platform_reach(svc.split(".")[0]))
+        unread = res["unread"] | {why for _, why in reach if why}
+        if notifies and "push" not in g.nodes:
+            unread.add("other")
+        out_clouds: list[str] = [c for c, _ in reach if c]
         n_more = len(res["trigger_entities"]) - 1
         for gp, eid in trig_groups[:2]:
             name = _short(ent_label(eid), 30)
@@ -1139,7 +1210,6 @@ def build(snap: dict, opts: dict) -> dict:
                   "text": t["a_t_trig"], "data": [[t["k_trigger"], res["trigger_types"][0] if res["trigger_types"] else "state"], [t["k_entity"], eid]]}
             if gp.get("cloud"):
                 st["out"] = True
-                out_clouds.append(cloud_name(gp))
             steps.append(st)
         if not trig_groups:
             ttype = res["trigger_types"][0] if res["trigger_types"] else ""
@@ -1154,7 +1224,8 @@ def build(snap: dict, opts: dict) -> dict:
                 steps.append({"title": t["a_s_sun"], "path": ["ha"], "text": t["a_t_internal"], "data": [[t["k_trigger"], "sun"]]})
             else:
                 steps.append({"title": t["a_s_other"], "path": ["ha"], "text": t["a_t_internal"],
-                              "data": [[t["k_trigger"], ttype or "—"]] + ([[t["k_entity"], res["trigger_entities"][0]]] if res["trigger_entities"] else [])})
+                              "data": [[t["k_trigger"], ttype or "—"]] + ([[t["k_entity"], res["trigger_entities"][0]]] if res["trigger_entities"] else []),
+                              **({"certainty": "unread"} if ttype == "template" else {})})
         cfg = a.get("config") or {}
         steps.append({"title": t["a_s_eval"], "path": ["ha"], "text": t["a_t_eval"],
                       "data": [[t["k_automation"], a.get("name") or a["entity_id"]],
@@ -1166,7 +1237,6 @@ def build(snap: dict, opts: dict) -> dict:
                   "data": [[t["k_service"], svc], [t["k_entity"], eid]]}
             if gp.get("cloud"):
                 st["out"] = True
-                out_clouds.append(cloud_name(gp))
             steps.append(st)
         if not act_groups:
             for eid, svc in helpers[:1]:
@@ -1176,6 +1246,8 @@ def build(snap: dict, opts: dict) -> dict:
             steps.append({"title": t["a_s_notify"], "path": g.via("ha", "push", "phones"), "out": True,
                           "text": t["n_t1"], "data": [[t["k_service"], notifies[0]]]})
             out_clouds.append(t["push"])
+        if unread:
+            steps.append(unread_step("ha", unread))
         trig_txt = ((t["a_trigger_dev_more"] if n_more > 0 else t["a_trigger_dev"]).format(name=ent_label(trig_groups[0][1]), n=n_more) if trig_groups
                     else (t["a_trigger_start"] if res["ha_event"] == "start" else t["a_trigger_stop"]) if res.get("ha_event")
                     else t["a_trigger_time"] if res["trigger_types"][:1] == ["time"]
@@ -1189,7 +1261,7 @@ def build(snap: dict, opts: dict) -> dict:
         scenarios.append({"id": "a_" + _slug(a["entity_id"].split(".", 1)[-1]), "group": "automazioni",
                           "title": a.get("name") or a["entity_id"],
                           "summary": summary or t["a_summary"].format(trigger=trig_txt, action=act_txt),
-                          "offline": t["a_off_cloud"].format(cloud=", ".join(out_clouds)) if out_clouds else t["a_off_local"],
+                          "offline": offline_text(out_clouds, bool(unread)), **({"out": True} if out_clouds else {}),
                           "steps": steps})
 
     # ---------------- Node-RED: one chain, one scenario ----------------
@@ -1205,6 +1277,15 @@ def build(snap: dict, opts: dict) -> dict:
         for idx, ch in sorted(picked_chains, key=lambda x: x[0]):
             tab = ch["tab"]
             steps, out_names = [], []
+            reach = [ent_reach(e) for det in ch["triggers"] + ch["actions"] for e in det.get("entities") or []]
+            hidden: set[str] = set()  # not read, and with no step of its own that says so
+            for ac in ch["actions"]:
+                if ac["kind"] != "ha_service":
+                    continue
+                if ac.get("indirect"):
+                    hidden.add("area")
+                elif ac.get("service") and not ac.get("entities") and not ac["service"].startswith("notify.mobile_app"):
+                    reach.append(platform_reach(ac["service"].split(".")[0]))
             flow_row = [t["k_flow"], tab]
 
             def to_nr_from(gp: dict | None) -> list[str]:
@@ -1225,9 +1306,10 @@ def build(snap: dict, opts: dict) -> dict:
                         title = t["nr_s_any"]
                     st = {"title": title, "path": to_nr_from(gp), "text": t["nr_t_state"],
                           "data": [[t["k_trigger"], "state"]] + ([[t["k_entity"], ents[0]]] if ents else []) + [flow_row]}
+                    if not ents:
+                        st["certainty"] = "unread"
                     if gp and gp.get("cloud"):
                         st["out"] = True
-                        out_names.append(cloud_name(gp))
                 elif kind == "ha_event":
                     st = {"title": t["nr_s_event"].format(name=_short(tr.get("event") or "?", 30)),
                           "path": g.via("ha", nr_id), "text": t["nr_t_event"],
@@ -1252,7 +1334,8 @@ def build(snap: dict, opts: dict) -> dict:
             logic = ch.get("unanalysed", 0)
             steps.append({"title": t["nr_s_run"], "path": [nr_id],
                           "text": (t["nr_t_logic"] if logic else t["nr_t_run"]).format(n=ch["nodes"], tab=tab, k=logic),
-                          "data": [flow_row, [t["k_nodes"], str(ch["nodes"])]] + ([[t["k_logic"], str(logic)]] if logic else [])})
+                          "data": [flow_row, [t["k_nodes"], str(ch["nodes"])]] + ([[t["k_logic"], str(logic)]] if logic else []),
+                          **({"certainty": "unread"} if logic else {})})
             seen_act: set[tuple] = set()
             for ac in ch["actions"]:
                 kind = ac["kind"]
@@ -1272,13 +1355,13 @@ def build(snap: dict, opts: dict) -> dict:
                               "data": [[t["k_service"], ac["service"]], [t["k_entity"], eid]]}
                         if gp.get("cloud"):
                             st["out"] = True
-                            out_names.append(cloud_name(gp))
                     elif ac.get("service"):
                         st = {"title": t["nr_s_service_other"].format(service=ac["service"]), "path": g.via(nr_id, "ha"),
                               "text": t["nr_t_service"],
                               "data": [[t["k_service"], ac["service"]]] + ([[t["k_entity"], ents[0]]] if ents else [])}
                     else:
-                        st = {"title": t["nr_s_service_dyn"], "path": g.via(nr_id, "ha"), "text": t["nr_t_service"]}
+                        st = {"title": t["nr_s_service_dyn"], "path": g.via(nr_id, "ha"), "text": t["nr_t_service"],
+                              "certainty": "unread"}
                 elif kind == "ha_event_out":
                     st = {"title": t["nr_s_event_out"].format(name=_short(ac.get("event") or "?", 30)),
                           "path": g.via(nr_id, "ha"), "text": t["nr_t_event_out"],
@@ -1297,13 +1380,20 @@ def build(snap: dict, opts: dict) -> dict:
                                info=t["f_nr_http"].format(tab=tab, host=host))
                         g.edge(hid, router_id, "internet")
                         nr_hosts.append((hid, host, tab))
-                        out_names.append(host)
                         st = {"title": t["nr_s_http"].format(host=_short(host, 30)), "path": g.via(nr_id, hid), "out": True,
                               "text": t["nr_t_http"], "data": [[t["k_host"], host]] + ([[t["k_method"], ac["method"]]] if ac.get("method") else [])}
                     else:
                         st = {"title": t["nr_s_http_dyn"], "path": g.via(nr_id, router_id), "out": True,
-                              "text": t["nr_t_http_dyn"]}
+                              "text": t["nr_t_http_dyn"], "certainty": "unread"}
                 steps.append(st)
+            out_names += [c for c, _ in reach if c] + [ac["host"] for ac in ch["actions"] if ac.get("host")]
+            if any(ac["kind"] == "ha_service" and (ac.get("service") or "").startswith("notify.mobile_app") for ac in ch["actions"]):
+                out_names.append(t["push"])
+            hidden |= {why for _, why in reach if why}
+            if hidden:
+                steps.append(unread_step(nr_id, hidden))
+            runtime = any((ac["kind"] == "ha_service" and not ac.get("service")) or (ac["kind"] == "http_out" and not ac.get("host"))
+                          for ac in ch["actions"]) or any(tr["kind"] == "ha_state" and not tr.get("entities") for tr in ch["triggers"])
             first = ch["triggers"][0] if ch["triggers"] else {}
             cname = (first.get("name") or (ent_label(first["entities"][0]) if first.get("entities") else "")
                      or first.get("topic") or first.get("path") or first.get("event") or tab)
@@ -1314,7 +1404,7 @@ def build(snap: dict, opts: dict) -> dict:
                 "summary": t["nr_summary"].format(
                     tab=tab, nt=len(ch["triggers"]), na=len(ch["actions"]),
                     logic=t["nr_summary_logic"].format(k=logic) if logic else ""),
-                "offline": t["a_off_cloud"].format(cloud=", ".join(names)) if names else t["a_off_local"],
+                "offline": offline_text(names, bool(hidden or logic or runtime)), **({"out": True} if names else {}),
                 "steps": steps})
 
     # ---------------- security: what leaves the house ----------------
@@ -1478,6 +1568,10 @@ def build(snap: dict, opts: dict) -> dict:
         sec_scen.append({"id": "s_offline", "group": "sicurezza", "title": t["sec_title_offline"],
                          "summary": t["sec_sum_offline"], "offline": t["sec_off_offline"], "steps": off})
     scenarios.extend(sec_scen)
+    # "read" is about the step itself. The card shows it as likely when it runs over a guessed link.
+    for s in scenarios:
+        for st in s["steps"]:
+            st.setdefault("certainty", "read")
 
     # webhooks: who registered each one and who can reach it. Ids are secrets, so only the start is shown.
     hook_items: list[dict] = []
@@ -1567,7 +1661,8 @@ def _analyze(cfg: dict) -> dict:
     """Pull trigger entities/devices and action targets out of an automation config."""
     triggers = _as_list(cfg.get("triggers", cfg.get("trigger")))
     res = {"trigger_entities": [], "trigger_devices": [], "trigger_types": [], "times": [],
-           "actions": [], "n_conditions": len(_as_list(cfg.get("conditions", cfg.get("condition"))))}
+           "actions": [], "n_conditions": len(_as_list(cfg.get("conditions", cfg.get("condition")))),
+           "unread": set(), "vague": set()}  # why a part cannot be read, and the actions (by position) it concerns
     for tr in triggers:
         if not isinstance(tr, dict):
             continue
@@ -1582,6 +1677,8 @@ def _analyze(cfg: dict) -> dict:
             for eid in _as_list(tgt.get("entity_id")):
                 if isinstance(eid, str) and not _is_template(eid) and eid not in res["trigger_entities"]:
                     res["trigger_entities"].append(eid)
+        if ttype == "template" or any(_is_template(x) for x in _as_list(tr.get("entity_id"))):
+            res["unread"].add("template")
         if tr.get("device_id") and not _is_template(tr.get("device_id")):
             res["trigger_devices"].append(tr["device_id"])
         if ttype == "homeassistant" and tr.get("event") in ("start", "shutdown"):
@@ -1601,26 +1698,48 @@ def _analyze(cfg: dict) -> dict:
         if not isinstance(node, dict):
             return
         svc = node.get("action") if isinstance(node.get("action"), str) else node.get("service")
-        if isinstance(svc, str) and "." in svc and not _is_template(svc):
+        if _is_template(svc) or _is_template(node.get("service_template")):
+            res["unread"].add("template")
+        elif isinstance(svc, str) and "." in svc:
             eids: list[str] = []
             dids: list[str] = []
+            why: set[str] = set()
             for src in (node.get("target") or {}, node.get("data") or {}, node):
                 if not isinstance(src, dict):
+                    why.add("template")
                     continue
                 for eid in _as_list(src.get("entity_id")):
-                    if isinstance(eid, str) and not _is_template(eid):
+                    if _is_template(eid):
+                        why.add("template")
+                    elif isinstance(eid, str):
                         eids.extend(x.strip() for x in eid.split(",") if "." in x)
+                        if eid.strip() == "all":
+                            why.add("area")
                 for did in _as_list(src.get("device_id")):
-                    if isinstance(did, str) and not _is_template(did):
+                    if _is_template(did):
+                        why.add("template")
+                    elif isinstance(did, str):
                         dids.append(did)
+                if any(src.get(k) for k in ("area_id", "floor_id", "label_id")):
+                    why.add("area")
+            if why:
+                res["unread"] |= why
+                res["vague"].add(len(res["actions"]))
             res["actions"].append((svc, list(dict.fromkeys(eids)), list(dict.fromkeys(dids))))
-        if node.get("type") in ("turn_on", "turn_off", "toggle") and node.get("device_id") and node.get("domain"):
-            res["actions"].append((f"{node['domain']}.{node['type']}", [], [node["device_id"]]))
+        elif isinstance(node.get("type"), str) and node.get("device_id") and node.get("domain"):
+            if node["domain"] == "mobile_app":
+                res["actions"].append(("notify.mobile_app", [], []))
+            else:
+                res["actions"].append((f"{node['domain']}.{node['type']}", [], [node["device_id"]]))
         for key, val in node.items():
-            if key in ("target", "data", "entity_id", "device_id", "variables", "conditions", "condition"):
+            if key in ("target", "data", "entity_id", "device_id", "variables", "conditions", "condition",
+                       "if", "while", "until", "wait_for_trigger"):
                 continue
             if isinstance(val, (list, dict)):
                 walk(val)
 
-    walk(_as_list(cfg.get("actions", cfg.get("action"))))
+    actions = _as_list(cfg.get("actions", cfg.get("action")))
+    walk(actions)
+    if not actions:  # a blueprint, or a configuration Home Assistant could not give
+        res["unread"].add("other")
     return res

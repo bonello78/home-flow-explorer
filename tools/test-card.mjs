@@ -71,6 +71,24 @@ test('layout: positions in the card win over the saved ones, per node', () => {
 test('mergeLayout with nothing gives nothing', () => {
   assert.equal(Card.mergeLayout(undefined, undefined), null);
 });
+test('certainty: a read step over an assumed link is only likely, and your own link settles it', () => {
+  const edges = [['a', 'b', 'cable'], ['b', 'c', 'wifi', 'guess']];
+  const step = (path, certainty) => ({title: 'x', path, certainty});
+  assert.equal(Card.certainty(step(['a', 'b'], 'read'), edges), 'read');
+  assert.equal(Card.certainty(step(['a', 'b', 'c'], 'read'), edges), 'guess');
+  assert.equal(Card.certainty(step(['c', 'b'], 'unread'), edges), 'unread');
+  assert.equal(Card.certainty(step(['a', 'b', 'c']), edges), '');
+  const m = Card.merge({...auto, edges}, {edges: [['b', 'c', 'cable']]});
+  assert.equal(Card.certainty(step(['a', 'b', 'c'], 'read'), m.edges), 'read');
+});
+test('reach: a flow stays local only when all of it was read', () => {
+  const st = (certainty, out) => ({path: ['a'], certainty, out});
+  assert.equal(Card.reach({steps: [st('read')]}), 'in');
+  assert.equal(Card.reach({steps: [st('read'), st('unread')]}), 'na');
+  assert.equal(Card.reach({steps: [st('unread'), st('read', true)]}), 'out');
+  assert.equal(Card.reach({out: true, steps: [st('read')]}), 'out');
+  assert.equal(Card.reach({steps: [{path: ['a']}]}), 'in');
+});
 
 let failed = 0;
 for (const [name, fn] of tests) {

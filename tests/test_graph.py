@@ -119,3 +119,87 @@ def test_parse_settings():
     assert parse_settings("not json") is None
     assert parse_settings('{"objects": [{"id": "x", "name": "y", "kind": "bogus"}]}') is None
     assert parse_settings('{"max_gestures": "3"}') is None
+
+
+# ---------------- how sure the map is ----------------
+
+def _house(*autos, **kw):
+    devs = [{"id": i, "name": n, "domain": dom, "via": None, "identifiers": ids, "manufacturer": "X", "model": "Y",
+             "entry_type": None, "disabled": False, "area": None}
+            for i, n, dom, ids in (("z", "Lamp", "mqtt", [["mqtt", "zigbee2mqtt_0x1"]]), ("w", "Plug", "shelly", [["shelly", "w"]]),
+                                   ("c", "Heater", "netatmo", [["netatmo", "c"]]))]
+    ents = [{"entity_id": e, "device_id": d, "platform": p, "name": e, "entity_category": None, "disabled": False, "device_class": None}
+            for e, d, p in (("light.lamp", "z", "mqtt"), ("switch.plug", "w", "shelly"), ("climate.heater", "c", "netatmo"),
+                            ("sensor.average", None, "template"), ("sensor.price", None, "tibber"))]
+    integ = {"mqtt": {"name": "MQTT", "iot_class": "local_push"}, "shelly": {"name": "Shelly", "iot_class": "local_push"},
+             "netatmo": {"name": "Netatmo", "iot_class": "cloud_polling"}, "tibber": {"name": "Tibber", "iot_class": "cloud_polling"},
+             "tts": {"name": "TTS"}}
+    return _snap(devices=devs, entities=ents, integrations=integ, entries=[{"entry_id": "m", "domain": "mqtt", "disabled": False}],
+                 automations=[{"entity_id": f"automation.a{i}", "name": f"A{i}", "enabled": True, "config": c} for i, c in enumerate(autos)], **kw)
+
+
+def _auto(actions, triggers=None):
+    return {"triggers": triggers or [{"trigger": "state", "entity_id": "light.lamp"}], "actions": actions}
+
+
+def _flow(actions, triggers=None):
+    out = build(_house(_auto(actions, triggers)), OPTS)
+    return out, next(s for s in out["scenarios"] if s["id"] == "a_a0")
+
+
+def _on(target):
+    return {"action": "light.turn_on", "target": target}
+
+
+def test_a_flow_read_in_full_works_without_internet():
+    out, s = _flow([_on({"entity_id": "light.lamp"})])
+    assert s["offline"] == "Works without internet."
+    assert {st["certainty"] for st in s["steps"]} == {"read"}
+
+
+def test_nothing_is_promised_about_what_was_not_read():
+    for act in (_on({"entity_id": "{{ trigger.entity_id }}"}), _on("{{ target }}"), {"action": "{{ service }}"}, _on({"area_id": "kitchen"}),
+                _on({"entity_id": "all"}), {"action": "script.bedtime"}, {"action": "scene.turn_on", "target": {"entity_id": "scene.night"}},
+                {"action": "rest_command.call_home"}, {"action": "tts.speak"}, {"action": "light.turn_on", "data": "{{ x }}"}):
+        _, s = _flow([_on({"entity_id": "light.lamp"}), act])
+        assert "not known" in s["offline"], act
+        assert s["steps"][-1]["certainty"] == "unread" and s["steps"][-1]["title"] == "A part that was not read", act
+
+
+def test_a_template_in_a_message_is_not_a_hidden_target():
+    _, s = _flow([{"action": "persistent_notification.create", "data": {"message": "{{ states('light.lamp') }}"}}])
+    assert s["offline"] == "Works without internet."
+
+
+def test_template_trigger_and_calculated_sensor():
+    for tr in ({"trigger": "template", "value_template": "{{ true }}"}, {"trigger": "state", "entity_id": "sensor.average"}):
+        _, s = _flow([_on({"entity_id": "light.lamp"})], [tr])
+        assert "not known" in s["offline"]
+
+
+def test_every_action_counts_even_without_a_step():
+    acts = [{"action": "switch.turn_on", "target": {"entity_id": "switch.plug"}}, _on({"entity_id": "light.lamp"})]
+    _, s = _flow(acts + [{"action": "homeassistant.update_entity", "target": {"entity_id": "sensor.price"}}])
+    assert "Tibber" in s["offline"] and s["out"] is True
+    _, s = _flow([_on({"entity_id": "{{ x }}"}), {"action": "climate.turn_on", "target": {"entity_id": "climate.heater"}}])
+    assert "Netatmo" in s["offline"] and s["steps"][-1]["certainty"] == "unread"
+
+
+def test_conditions_inside_the_actions_are_not_actions():
+    cond = {"condition": "device", "device_id": "w", "domain": "switch", "type": "is_on"}
+    trig = {"trigger": "device", "device_id": "c", "domain": "climate", "type": "hvac_mode_changed"}
+    _, s = _flow([{"if": [cond], "then": [_on({"entity_id": "light.lamp"})]}, {"wait_for_trigger": [trig]}])
+    assert s["offline"] == "Works without internet."
+
+
+def test_assumed_links_are_marked():
+    out, _ = _flow([_on({"entity_id": "light.lamp"})])
+    edges = {tuple(e[:2]): e[3:] for e in out["edges"]}
+    assert edges[("router", "grp_shelly")] == ["guess"]
+    assert edges[("ha", "router")] == [] and edges[("ha", "mqtt")] == []
+
+
+def test_a_blueprint_is_not_promised_to_work_offline():
+    out = build(_house({"use_blueprint": {"path": "x.yaml"}}), {**OPTS, "automations": ["automation.a0"]})
+    s = next(s for s in out["scenarios"] if s["id"] == "a_a0")
+    assert "not known" in s["offline"]

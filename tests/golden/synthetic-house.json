@@ -33,17 +33,20 @@
   [
    "router",
    "grp_mqtt",
-   "wifi"
+   "wifi",
+   "guess"
   ],
   [
    "router",
    "grp_hue",
-   "wifi"
+   "wifi",
+   "guess"
   ],
   [
    "router",
    "phones",
-   "wifi"
+   "wifi",
+   "guess"
   ],
   [
    "mqtt",
@@ -166,6 +169,7 @@
    "offline": "Works without internet: everything stays home.",
    "steps": [
     {
+     "certainty": "read",
      "data": [
       [
        "Action",
@@ -185,6 +189,7 @@
      "title": "You tap Device 3 in the app"
     },
     {
+     "certainty": "read",
      "data": [
       [
        "Integration",
@@ -207,6 +212,7 @@
      "title": "The command reaches the device"
     },
     {
+     "certainty": "read",
      "out": false,
      "path": [
       "grp_mqtt",
@@ -219,6 +225,7 @@
      "title": "The device confirms its state"
     },
     {
+     "certainty": "read",
      "path": [
       "ha",
       "router",
@@ -237,6 +244,7 @@
    "offline": "Without internet the notification does not arrive: it goes through the push servers.",
    "steps": [
     {
+     "certainty": "read",
      "data": [
       [
        "Action",
@@ -253,6 +261,7 @@
      "title": "Home Assistant sends the notification"
     },
     {
+     "certainty": "read",
      "out": true,
      "path": [
       "push",
@@ -272,6 +281,7 @@
    "offline": "Works without internet.",
    "steps": [
     {
+     "certainty": "read",
      "data": [
       [
        "Trigger",
@@ -293,6 +303,7 @@
      "title": "Device 3 changes"
     },
     {
+     "certainty": "read",
      "data": [
       [
        "Automation",
@@ -314,6 +325,7 @@
      "title": "Home Assistant runs the automation"
     },
     {
+     "certainty": "read",
      "data": [
       [
        "Action",
@@ -342,8 +354,10 @@
    "group": "nodered",
    "id": "n_flow_2_0",
    "offline": "Does not complete without internet: it goes through Device 4.",
+   "out": true,
    "steps": [
     {
+     "certainty": "read",
      "data": [
       [
        "Trigger",
@@ -366,6 +380,7 @@
      "title": "A message arrives on zigbee2mqtt/Device 5"
     },
     {
+     "certainty": "read",
      "data": [
       [
        "Flow",
@@ -383,6 +398,7 @@
      "title": "Node-RED runs the flow"
     },
     {
+     "certainty": "read",
      "data": [
       [
        "Host",
@@ -413,6 +429,7 @@
    "offline": "This flow is the no-internet case itself.",
    "steps": [
     {
+     "certainty": "read",
      "out": true,
      "path": [
       "push",
@@ -422,6 +439,7 @@
      "title": "Push service stops"
     },
     {
+     "certainty": "read",
      "out": true,
      "path": [
       "nr_ext_device_4",
@@ -431,6 +449,7 @@
      "title": "Device 4… stops"
     },
     {
+     "certainty": "read",
      "path": [
       "ha"
      ],

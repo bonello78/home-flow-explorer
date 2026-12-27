@@ -186,9 +186,15 @@ def classify(node: dict) -> tuple[str, dict] | None:
     if typ == "api-call-service":
         domain = _text(_first(node, "domain"), 40)
         service = _text(_first(node, "service", "action"), 60)
+        action = _text(node.get("action"), 100)
+        if "." in action and not _is_template(action):  # current versions of the node keep "domain.service" here
+            domain, service = action.split(".", 1)
         dynamic = not domain or not service or _is_template(domain) or _is_template(service)
-        return "action", {"kind": "ha_service", "name": name, "service": "" if dynamic else f"{domain}.{service}",
-                          "entities": _service_entities(node)}
+        det = {"kind": "ha_service", "name": name, "service": "" if dynamic else f"{domain}.{service}",
+               "entities": _service_entities(node)}
+        if any(node.get(k) for k in ("areaId", "deviceId", "floorId", "labelId")):
+            det["indirect"] = True
+        return "action", det
     if typ == "ha-fire-event":
         return "action", {"kind": "ha_event_out", "name": name, "event": _text(node.get("event"), 60)}
     if typ == "mqtt out":

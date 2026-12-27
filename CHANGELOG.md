@@ -1,5 +1,23 @@
 # Changelog
 
+## 2.7.0
+
+The map says how sure it is, and stops promising what it has not checked.
+
+New:
+
+- Every step of a generated flow is marked **read** (taken from the configuration), **likely** (it goes over a link the map assumes, such as a device on Wi-Fi) or **not read** (decided while the flow runs, or somewhere the map does not open). The words are next to the step and in the list of steps, and a flow with a part that was not read says so on its card, instead of "stays local".
+- On the map, assumed links are thin and the packet of a step that was not read carries a question mark. Neither relies on colour.
+- A flow that uses templates, targets given by area, floor or label, scripts, scenes, groups or actions with an unknown path ends with a step, "A part that was not read", that says which.
+- If you know better than the map, list the link under `edges` in the card: it is no longer an assumption.
+
+Fixes:
+
+- "Works without internet" is only written when every trigger and action was read. Before, a target chosen by a template was dropped and the flow could still claim it. When a part is unknown the text now says so.
+- All the triggers and actions of a flow count for that sentence, also the ones there is no room to show as a step. An automation with a cloud device in fourth place used to look local.
+- Device actions other than on, off and toggle are read, and conditions inside `if`, `while`, `until` and `wait_for_trigger` are no longer taken for actions.
+- Node-RED: call service nodes that keep `domain.service` in one field are read instead of shown as "chosen at run time".
+
 ## 2.6.0
 
 The export can be pasted in a bug report.
