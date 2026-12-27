@@ -6,6 +6,9 @@ Node-RED app, second try.
 
 Fixes:
 
+- Large flows are read to the end. The answer used to be cut after the first part that had arrived (somewhere between 10 and 130 KB for 1.2 MB of flows) and was then not valid JSON.
+- A password with accented letters is sent as Latin-1 in the Basic login, which is how the Supervisor reads it. UTF-8 is used when Latin-1 cannot hold it.
+- Correcting the password no longer shows the old error for up to a minute.
 - A redirect is no longer followed. The Node-RED app sends you to a login page when it does not like the login; that page used to be taken for an answer and ended in "answered, but not with a list of flows".
 - With a user and password, Basic login is used whenever the token request does not give a token, whatever it answered.
 - A web page where the flows should be now has its own message, and "needs a login" is reported when the app redirects to one.

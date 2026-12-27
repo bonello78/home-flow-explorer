@@ -54,7 +54,11 @@ _B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 
 def _basic(user: str, password: str) -> str:
     """`Authorization` value for HTTP Basic. Written out because the audit keeps base64 out of the integration."""
-    data = f"{user}:{password}".encode()
+    raw = f"{user}:{password}"
+    try:
+        data = raw.encode("latin-1")  # what the Supervisor's nginx and most servers decode Basic with
+    except UnicodeEncodeError:
+        data = raw.encode()
     out = ""
     for i in range(0, len(data), 3):
         chunk = data[i:i + 3]
@@ -110,7 +114,14 @@ async def async_fetch_flows(hass: HomeAssistant, url: str, username: str = "", p
                     if resp.status != 200:
                         raise NodeRedError("status")
                     ctype = (resp.headers.get("Content-Type") or "").lower()
-                    body = await resp.content.read(MAX_BYTES + 1)
+                    # read() hands back only what has arrived so far, so read to the end (or to the limit)
+                    chunks, size = [], 0
+                    async for chunk in resp.content.iter_chunked(65536):
+                        chunks.append(chunk)
+                        size += len(chunk)
+                        if size > MAX_BYTES:
+                            break
+                    body = b"".join(chunks)
                     _LOGGER.debug("Node-RED /flows: HTTP %s, %s, %s bytes", resp.status, ctype or "no content type", len(body))
                     if "html" in ctype or body.lstrip()[:1] == b"<":
                         raise NodeRedError("page")

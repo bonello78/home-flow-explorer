@@ -1,3 +1,4 @@
+import asyncio
 """Node-RED: parsing the flows, the map built from them, the HTTP read and the options step."""
 
 import json
@@ -355,8 +356,11 @@ async def test_fetch_flows_certificate_error_and_opt_out(hass, aioclient_mock):
 def test_basic_header_matches_base64():
     import base64
     from custom_components.home_flow_explorer.nodered import _basic
-    for u, p in [("me", "pw"), ("a", "b"), ("user", "pässwörd:with:colons"), ("", "")]:
+    for u, p in [("me", "pw"), ("a", "b"), ("", "")]:
         assert _basic(u, p) == "Basic " + base64.b64encode(f"{u}:{p}".encode()).decode()
+    # accented letters go as Latin-1, which is how the Supervisor reads them; what Latin-1 cannot hold falls back to UTF-8
+    assert _basic("user", "pässwörd:x") == "Basic " + base64.b64encode("user:pässwörd:x".encode("latin-1")).decode()
+    assert _basic("user", "pw€") == "Basic " + base64.b64encode("user:pw€".encode()).decode()
 
 
 async def test_fetch_flows_token_page_or_redirect_falls_back_to_basic(hass, aioclient_mock):
@@ -386,3 +390,45 @@ async def test_fetch_flows_json_that_is_not_flows_is_format(hass, aioclient_mock
     aioclient_mock.get("http://nr.local:1880/flows", json={"nope": 1})
     with pytest.raises(NodeRedError):
         parse_flows(await async_fetch_flows(hass, "http://nr.local:1880"))
+
+
+@pytest.mark.enable_socket
+async def test_fetch_flows_reads_a_large_answer_to_the_end(hass, socket_enabled):
+    from aiohttp import web
+    from aiohttp.test_utils import TestServer
+    from custom_components.home_flow_explorer import nodered
+
+    big = [{"id": f"n{i}", "type": "inject", "z": "t", "name": "x" * 200, "wires": [[]]} for i in range(8000)] + [
+        {"id": "t", "type": "tab", "label": "Big"}]
+    body = json.dumps(big)
+    assert len(body) > 1_500_000
+
+    async def flows(request):
+        resp = web.StreamResponse(headers={"Content-Type": "application/json"})
+        await resp.prepare(request)
+        data = body.encode()
+        for i in range(0, len(data), 20000):  # slow chunks: a single read() would stop early
+            await resp.write(data[i:i + 20000])
+            await asyncio.sleep(0)
+        return resp
+
+    app = web.Application()
+    app.router.add_get("/flows", flows)
+    server = TestServer(app)
+    await server.start_server()
+    try:
+        got = await nodered.async_fetch_flows(hass, str(server.make_url("")).rstrip("/"))
+    finally:
+        await server.close()
+    assert len(got) == len(big)
+
+
+async def test_cached_read_is_not_reused_after_the_password_changes(hass, aioclient_mock):
+    from custom_components.home_flow_explorer.collect import async_nodered
+    aioclient_mock.post("http://nr.local:1880/auth/token", status=401)
+    aioclient_mock.get("http://nr.local:1880/flows", status=401)
+    base = {"nodered_url": "http://nr.local:1880", "nodered_user": "me"}
+    assert (await async_nodered(hass, {**base, "nodered_password": "bad"}))["error"] == "login"
+    aioclient_mock.clear_requests()
+    aioclient_mock.get("http://nr.local:1880/flows", json=FLOWS)
+    assert "error" not in await async_nodered(hass, {**base, "nodered_password": "good"})
