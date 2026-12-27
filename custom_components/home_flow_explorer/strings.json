@@ -144,10 +144,12 @@
         "data": {
           "nodered_url": "Node-RED address",
           "nodered_user": "User (optional)",
-          "nodered_password": "Password (optional)"
+          "nodered_password": "Password (optional)",
+          "nodered_no_tls_check": "Do not check the certificate (https only)"
         },
         "data_description": {
-          "nodered_url": "For example http://192.168.1.10:1880. The address is checked when you save."
+          "nodered_url": "For example http://192.168.1.10:1880. The address is checked when you save.",
+          "nodered_no_tls_check": "Turn on only for a Node-RED on your own network whose certificate does not match the address, such as the Supervisor's Node-RED app reached by IP."
         }
       }
     },
@@ -159,6 +161,9 @@
       "invalid_url": "Enter an address that starts with http:// or https:// and has no user name in it.",
       "nodered_unreachable": "Node-RED could not be reached at that address.",
       "nodered_login": "Node-RED did not accept the user name and password.",
+      "nodered_tls": "The https certificate was not accepted. Use the name the certificate was issued for, or turn off the certificate check for this address.",
+      "nodered_plain_http": "The server refused a plain http request. If Node-RED has SSL on, start the address with https://.",
+      "nodered_status": "Node-RED answered with an error instead of the flows. Check the address and port.",
       "nodered_unexpected": "Node-RED answered, but not with a list of flows."
     }
   },

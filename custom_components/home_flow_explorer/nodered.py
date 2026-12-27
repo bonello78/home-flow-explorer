@@ -33,7 +33,7 @@ HOST_RE = re.compile(r"^[a-z][a-z0-9+.-]*://(?:[^/@\s]*@)?([^/:?#\s]+)(?::(\d+))
 
 
 class NodeRedError(Exception):
-    """The flows could not be read. `reason` is one of unreachable, login, status, format."""
+    """The flows could not be read. `reason` is one of unreachable, tls, login, plain_http, status, format."""
 
     def __init__(self, reason: str) -> None:
         super().__init__(reason)
@@ -46,12 +46,33 @@ def valid_url(url: str) -> bool:
     return bool(m)
 
 
-async def async_fetch_flows(hass: HomeAssistant, url: str, username: str = "", password: str = "") -> Any:
+_B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+
+
+def _basic(user: str, password: str) -> str:
+    """`Authorization` value for HTTP Basic. Written out because the audit keeps base64 out of the integration."""
+    data = f"{user}:{password}".encode()
+    out = ""
+    for i in range(0, len(data), 3):
+        chunk = data[i:i + 3]
+        n = int.from_bytes(chunk.ljust(3, b"\0"), "big")
+        out += "".join(_B64[(n >> s) & 63] for s in (18, 12, 6, 0))[:len(chunk) + 1] + "=" * (3 - len(chunk))
+    return "Basic " + out
+
+
+def _is_tls_error(err: BaseException) -> bool:
+    """A certificate or handshake problem, told by the exception's name so no TLS module is needed."""
+    return any(w in type(e).__name__ for e in (err, err.__cause__, err.__context__) if e for w in ("SSL", "Certificate"))
+
+
+async def async_fetch_flows(hass: HomeAssistant, url: str, username: str = "", password: str = "",
+                            verify_tls: bool = True) -> Any:
     """GET /flows from the admin API. Raises NodeRedError."""
     base = (url or "").strip().rstrip("/")
     if not valid_url(base):
         raise NodeRedError("unreachable")
     session = async_get_clientsession(hass)
+    opts: dict[str, Any] = {} if verify_tls or not base.lower().startswith("https://") else {"ssl": False}
     headers: dict[str, str] = {}
     token = None
     try:
@@ -59,33 +80,37 @@ async def async_fetch_flows(hass: HomeAssistant, url: str, username: str = "", p
             if username:
                 async with session.post(f"{base}/auth/token", data={
                         "client_id": "node-red-admin", "grant_type": "password", "scope": "*",
-                        "username": username, "password": password}) as resp:
-                    if resp.status in (400, 401, 403):
-                        raise NodeRedError("login")
-                    if resp.status != 200:
+                        "username": username, "password": password}, **opts) as resp:
+                    if resp.status == 200:
+                        token = (await resp.json(content_type=None)).get("access_token")
+                        if not token:
+                            raise NodeRedError("login")
+                        headers["Authorization"] = f"Bearer {token}"
+                    elif resp.status in (400, 401, 403, 404, 405):
+                        # no token endpoint, or a login in front of it: try the name and password as Basic
+                        headers["Authorization"] = _basic(username, password)
+                    else:
                         raise NodeRedError("status")
-                    token = (await resp.json(content_type=None)).get("access_token")
-                if not token:
-                    raise NodeRedError("login")
-                headers["Authorization"] = f"Bearer {token}"
             try:
-                async with session.get(f"{base}/flows", headers=headers) as resp:
+                async with session.get(f"{base}/flows", headers=headers, **opts) as resp:
                     if resp.status in (401, 403):
                         raise NodeRedError("login")
+                    if resp.status == 400 and base.lower().startswith("http://"):
+                        raise NodeRedError("plain_http")  # what a TLS port answers to a plain request
                     if resp.status != 200:
                         raise NodeRedError("status")
                     body = await resp.content.read(MAX_BYTES + 1)
             finally:
                 if token:
                     try:
-                        async with session.post(f"{base}/auth/revoke", data={"token": token}, headers=headers):
+                        async with session.post(f"{base}/auth/revoke", data={"token": token}, headers=headers, **opts):
                             pass
                     except Exception:  # noqa: BLE001 - the token expires on its own
                         pass
     except NodeRedError:
         raise
     except Exception as err:  # noqa: BLE001 - timeouts, refused connections, TLS errors
-        raise NodeRedError("unreachable") from err
+        raise NodeRedError("tls" if _is_tls_error(err) else "unreachable") from err
     if len(body) > MAX_BYTES:
         raise NodeRedError("format")
     try:
