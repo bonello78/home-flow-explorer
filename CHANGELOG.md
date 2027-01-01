@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.7.3
+
+Fix for newer Home Assistant.
+
+Fixes:
+
+- A device's integrations are read from `config_entry_id` when Home Assistant no longer has `config_entries` on devices (changes announced for 2027.10). Before, the list of integrations on a device would have shrunk to nothing on those versions. Older versions behave as before.
 ## 2.7.2
 
 Node-RED app, second try.

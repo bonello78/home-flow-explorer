@@ -86,7 +86,7 @@ async def async_snapshot(hass: HomeAssistant, opts: dict[str, Any] | None = None
             "entry_type": d.entry_type.value if d.entry_type else None,
             "disabled": d.disabled_by is not None,
             "area": d.area_id,
-            "domains": sorted({entry_domain[i] for i in (getattr(d, "config_entries", None) or ()) if i in entry_domain}),
+            "domains": sorted({entry_domain[i] for i in _device_entry_ids(d) if i in entry_domain}),
         })
 
     entities = []
@@ -204,6 +204,19 @@ def _device_entries(dev_reg) -> list:
     if items and isinstance(items[0], str):
         return list(dev_reg.devices.values())
     return items
+
+
+def _device_entry_ids(d) -> set[str]:
+    """Every config entry of a device: config_entries where it still exists, else config_entry_id."""
+    ids = set(getattr(d, "config_entries", None) or ())
+    for attr in ("config_entry_id", "primary_config_entry"):
+        try:
+            val = object.__getattribute__(d, attr)
+        except AttributeError:
+            continue
+        if val:
+            ids.add(val)
+    return ids
 
 
 def _device_entry_id(d) -> str | None:
