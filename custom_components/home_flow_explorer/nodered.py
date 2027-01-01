@@ -1,8 +1,14 @@
 """Read the flows from Node-RED's admin API and boil them down to chains.
 
-This is the only module that opens a network connection, and only to the address
-the user typed in the options. It reads `GET /flows` and nothing else; with a user
-name and password it first asks for a token and revokes it afterwards.
+This is the only module that opens a network connection. It reads `GET /flows` and
+nothing else, from one of two places:
+
+- the address the user typed in the options; with a user name and password it first
+  asks for a token and revokes it afterwards;
+- the Node-RED app of the Supervisor, through the Supervisor's ingress, when no
+  address is set. Home Assistant opens an ingress session for a user; the app sees
+  a request from that user and no password is needed.
+
 `parse_flows` is pure: it takes the list Node-RED returns and returns plain data.
 """
 
@@ -11,15 +17,21 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import os
 import re
+from datetime import timedelta
 from typing import Any
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.util import dt as dt_util
+
+from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 
 TIMEOUT = 10
+SESSION_MINUTES = 15
 MAX_BYTES = 20 * 1024 * 1024
 MAX_ENTITIES = 12
 
@@ -36,7 +48,11 @@ HOST_RE = re.compile(r"^[a-z][a-z0-9+.-]*://(?:[^/@\s]*@)?([^/:?#\s]+)(?::(\d+))
 
 
 class NodeRedError(Exception):
-    """The flows could not be read. `reason` is one of unreachable, tls, login, plain_http, page, status, format."""
+    """The flows could not be read.
+
+    `reason` is one of unreachable, tls, login, plain_http, page, status, format and, for the app,
+    no_app, not_running, session, forbidden.
+    """
 
     def __init__(self, reason: str) -> None:
         super().__init__(reason)
@@ -113,18 +129,7 @@ async def async_fetch_flows(hass: HomeAssistant, url: str, username: str = "", p
                         raise NodeRedError("plain_http")  # what a TLS port answers to a plain request
                     if resp.status != 200:
                         raise NodeRedError("status")
-                    ctype = (resp.headers.get("Content-Type") or "").lower()
-                    # read() hands back only what has arrived so far, so read to the end (or to the limit)
-                    chunks, size = [], 0
-                    async for chunk in resp.content.iter_chunked(65536):
-                        chunks.append(chunk)
-                        size += len(chunk)
-                        if size > MAX_BYTES:
-                            break
-                    body = b"".join(chunks)
-                    _LOGGER.debug("Node-RED /flows: HTTP %s, %s, %s bytes", resp.status, ctype or "no content type", len(body))
-                    if "html" in ctype or body.lstrip()[:1] == b"<":
-                        raise NodeRedError("page")
+                    body = await _read_body(resp)
             finally:
                 if token:
                     try:
@@ -136,12 +141,133 @@ async def async_fetch_flows(hass: HomeAssistant, url: str, username: str = "", p
         raise
     except Exception as err:  # noqa: BLE001 - timeouts, refused connections, TLS errors
         raise NodeRedError("tls" if _is_tls_error(err) else "unreachable") from err
+    return _parse_body(body)
+
+
+async def _read_body(resp: Any) -> bytes:
+    """The body of a 200 answer, read to the end or to the limit. A web page is not flows."""
+    ctype = (resp.headers.get("Content-Type") or "").lower()
+    # read() hands back only what has arrived so far, so read to the end (or to the limit)
+    chunks, size = [], 0
+    async for chunk in resp.content.iter_chunked(65536):
+        chunks.append(chunk)
+        size += len(chunk)
+        if size > MAX_BYTES:
+            break
+    body = b"".join(chunks)
+    _LOGGER.debug("Node-RED /flows: HTTP %s, %s, %s bytes", resp.status, ctype or "no content type", len(body))
+    if "html" in ctype or body.lstrip()[:1] == b"<":
+        raise NodeRedError("page")
+    return body
+
+
+def _parse_body(body: bytes) -> Any:
     if len(body) > MAX_BYTES:
         raise NodeRedError("format")
     try:
         return json.loads(body)
     except ValueError as err:
         raise NodeRedError("format") from err
+
+
+def find_app(hass: HomeAssistant) -> tuple[str, dict] | None:
+    """The Node-RED app of the Supervisor: (slug, info), or None when it is not installed."""
+    try:
+        from homeassistant.components.hassio import get_addons_info
+
+        for slug, info in (get_addons_info(hass) or {}).items():
+            if "nodered" in slug.lower().replace("-", "").replace("_", ""):
+                return slug, info or {}
+    except Exception:  # noqa: BLE001 - no Supervisor: no app
+        _LOGGER.debug("App list not readable", exc_info=True)
+    return None
+
+
+async def pick_user_id(hass: HomeAssistant) -> str | None:
+    """The Home Assistant user the app is read as: the owner, else the first active administrator."""
+    users = [u for u in await hass.auth.async_get_users() if u.is_active and not u.system_generated]
+    for u in users:
+        if u.is_owner:
+            return u.id
+    for u in users:
+        if u.is_admin:
+            return u.id
+    return None
+
+
+def _supervisor(hass: HomeAssistant) -> tuple[Any, str, dict[str, str]]:
+    """Session, base address and headers to talk to the Supervisor."""
+    try:
+        from homeassistant.components.hassio.handler import get_supervisor_connection
+
+        conn = get_supervisor_connection(hass)
+        return conn.session, str(conn.base_url).rstrip("/"), dict(conn.auth_headers)
+    except ImportError:
+        # Older Core: the address and token of the Supervisor are in the environment of this process.
+        host, token = os.environ.get("SUPERVISOR"), os.environ.get("SUPERVISOR_TOKEN")
+        if not host or not token:
+            raise NodeRedError("no_app") from None
+        return async_get_clientsession(hass), f"http://{host}", {"Authorization": f"Bearer {token}"}
+
+
+async def _new_session(hass: HomeAssistant, user_id: str) -> str:
+    http, base, headers = _supervisor(hass)
+    try:
+        async with http.post(f"{base}/ingress/session", json={"user_id": user_id}, headers=headers) as resp:
+            if resp.status != 200:
+                raise NodeRedError("session")
+            data = await resp.json(content_type=None)
+    except NodeRedError:
+        raise
+    except Exception as err:  # noqa: BLE001
+        raise NodeRedError("session") from err
+    sess = (data.get("data") or {}).get("session") if isinstance(data, dict) else None
+    if not isinstance(sess, str) or not sess:
+        raise NodeRedError("session")
+    return sess
+
+
+async def async_fetch_flows_app(hass: HomeAssistant, user_id: str) -> Any:
+    """GET /flows from the Supervisor's Node-RED app through its ingress, as the given user. Raises NodeRedError."""
+    found = find_app(hass)
+    if not found:
+        raise NodeRedError("no_app")
+    info = found[1]
+    if info.get("state") not in (None, "started"):
+        raise NodeRedError("not_running")
+    token = str(info.get("ingress_entry") or info.get("ingress_url") or "").strip("/").rsplit("/", 1)[-1]
+    if not re.fullmatch(r"[-_A-Za-z0-9]+", token):
+        raise NodeRedError("no_app")
+    cache = hass.data.setdefault(f"{DOMAIN}_ingress_session", {})
+    try:
+        async with asyncio.timeout(TIMEOUT):
+            http, base, headers = _supervisor(hass)
+            for attempt in (0, 1):
+                hit = cache.get(user_id)
+                if hit and hit[1] > dt_util.utcnow():
+                    sess = hit[0]
+                else:
+                    sess = await _new_session(hass, user_id)
+                    cache[user_id] = (sess, dt_util.utcnow() + timedelta(minutes=SESSION_MINUTES))
+                async with http.get(f"{base}/ingress/{token}/flows", headers={"Accept": "application/json"},  # only the cookie: no token reaches the app
+                                    cookies={"ingress_session": sess}, allow_redirects=False) as resp:
+                    if resp.status == 401 and attempt == 0:
+                        cache.pop(user_id, None)  # the session ran out: open a new one once
+                        continue
+                    if resp.status in (301, 302, 303, 307, 308, 401):
+                        raise NodeRedError("login")
+                    if resp.status == 403:
+                        raise NodeRedError("forbidden")
+                    if resp.status in (502, 503, 504):
+                        raise NodeRedError("not_running")
+                    if resp.status != 200:
+                        raise NodeRedError("status")
+                    return _parse_body(await _read_body(resp))
+    except NodeRedError:
+        raise
+    except Exception as err:  # noqa: BLE001 - timeouts, refused connections
+        raise NodeRedError("unreachable") from err
+    raise NodeRedError("login")
 
 
 def _text(v: Any, n: int = 80) -> str:

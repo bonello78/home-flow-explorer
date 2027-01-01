@@ -140,16 +140,18 @@
       },
       "nodered": {
         "title": "Flussi Node-RED",
-        "description": "Home Flow Explorer legge i flussi dall'API di amministrazione di Node-RED (GET /flows) per disegnarli come scenari. Lascia l'indirizzo vuoto per spegnere la lettura. Utente e password servono solo se Node-RED chiede il login. Restano in questa voce e non fanno parte delle impostazioni esportate.",
+        "description": "Home Flow Explorer legge i flussi dall'API di Node-RED (GET /flows) per disegnarli come scenari. Se Node-RED è un'app di Home Assistant, lascia vuoto l'indirizzo: i flussi si leggono tramite Home Assistant, a tuo nome, e non serve nessuna password. Per un altro Node-RED scrivi il suo indirizzo; utente e password servono solo se chiede un login. Restano in questa voce e non fanno parte delle impostazioni esportate.",
         "data": {
           "nodered_url": "Indirizzo di Node-RED",
           "nodered_user": "Utente (facoltativo)",
           "nodered_password": "Password (facoltativa)",
-          "nodered_no_tls_check": "Non controllare il certificato (solo https)"
+          "nodered_no_tls_check": "Non controllare il certificato (solo https)",
+          "nodered_app": "Leggi l'app Node-RED tramite Home Assistant (se non c'è un indirizzo)"
         },
         "data_description": {
-          "nodered_url": "Per esempio http://192.168.1.10:1880. L'indirizzo viene verificato al salvataggio.",
-          "nodered_no_tls_check": "Da attivare solo per un Node-RED nella tua rete con un certificato che non corrisponde all'indirizzo, come l'app Node-RED del Supervisor raggiunta per IP."
+          "nodered_url": "Solo per un Node-RED che non è l'app di Home Assistant, per esempio http://192.168.1.10:1880. L'indirizzo viene controllato al salvataggio.",
+          "nodered_no_tls_check": "Da attivare solo per un Node-RED nella tua rete con un certificato che non corrisponde all'indirizzo, come l'app Node-RED del Supervisor raggiunta per IP.",
+          "nodered_app": "Usa la connessione del Supervisor con l'app, come proprietario o primo amministratore. Disattiva per non leggere Node-RED senza indirizzo."
         }
       }
     },
@@ -165,7 +167,10 @@
       "nodered_plain_http": "Il server ha rifiutato una richiesta http semplice. Se Node-RED ha SSL attivo, l'indirizzo deve iniziare con https://.",
       "nodered_page": "Node-RED ha risposto con una pagina web, non con i flussi. Probabilmente davanti c'è un login: inserisci utente e password di Home Assistant.",
       "nodered_status": "Node-RED ha risposto con un errore invece dei flussi. Controlla indirizzo e porta.",
-      "nodered_unexpected": "Node-RED ha risposto, ma non con un elenco di flussi."
+      "nodered_unexpected": "Node-RED ha risposto, ma non con un elenco di flussi.",
+      "nodered_app_not_running": "L'app Node-RED non è in esecuzione. Avviala e riprova.",
+      "nodered_app_forbidden": "L'app Node-RED ha rifiutato l'utente con cui Home Assistant la legge. Serve un amministratore: attiva il proprietario o un amministratore.",
+      "nodered_app_session": "Home Assistant non è riuscito ad aprire una sessione con l'app Node-RED. Controlla che il Supervisor sia attivo e che esista un utente proprietario o amministratore."
     }
   },
   "services": {
