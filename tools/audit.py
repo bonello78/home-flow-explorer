@@ -4,8 +4,8 @@
 The integration runs inside the Home Assistant process. It reads Home
 Assistant's own registries and settings and builds a map: no subprocesses, no
 dynamic code, no files written. The one exception is nodered.py, which asks the
-Node-RED address the user typed in the options for its flows (GET /flows). No
-other module may open a connection, and no address may be written in the code.
+Node-RED address the user typed in the options, or the Supervisor's Node-RED app
+through ingress, for its flows (GET /flows). No other module may open a connection, and no address may be written in the code.
 This script fails (exit 1) when the code steps outside that scope.
 
     python3 tools/audit.py              audit custom_components/home_flow_explorer
@@ -37,8 +37,10 @@ FORBIDDEN_MODULES = {
 FORBIDDEN_BUILTINS = {"eval", "exec", "compile", "__import__", "open", "breakpoint"}
 # Method names that start processes, whatever module they come from.
 FORBIDDEN_METHODS = {"system", "popen", "spawnl", "spawnv", "execv", "execve", "startfile", "create_subprocess_exec", "create_subprocess_shell"}
-# Home Assistant's shared HTTP session is how nodered.py reaches Node-RED. Nothing else may use it.
-NETWORK_NAME = "async_get_clientsession"
+# Home Assistant's shared HTTP session and the Supervisor connection are how nodered.py reaches Node-RED. Nothing else may use them.
+NETWORK_NAMES = {"async_get_clientsession", "get_supervisor_connection"}
+# os is only for the address and token of the Supervisor on Core versions without get_supervisor_connection.
+OS_MODULE_OK = "nodered.py"
 NETWORK_MODULE = "nodered.py"
 # Hosts the integration may mention in its own text. It never connects to them:
 # "nabu.casa" is only used to recognise a Home Assistant Cloud address.
@@ -53,9 +55,9 @@ def audit(pkg: Path) -> list[str]:
         tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(rel))
         for node in ast.walk(tree):
             if path.name != NETWORK_MODULE and (
-                    (isinstance(node, ast.Name) and node.id == NETWORK_NAME)
-                    or (isinstance(node, ast.Attribute) and node.attr == NETWORK_NAME)
-                    or (isinstance(node, ast.ImportFrom) and any(a.name == NETWORK_NAME for a in node.names))):
+                    (isinstance(node, ast.Name) and node.id in NETWORK_NAMES)
+                    or (isinstance(node, ast.Attribute) and node.attr in NETWORK_NAMES)
+                    or (isinstance(node, ast.ImportFrom) and any(a.name in NETWORK_NAMES for a in node.names))):
                 problems.append(f"{rel}:{node.lineno}: network access outside {NETWORK_MODULE}")
             if isinstance(node, (ast.Import, ast.ImportFrom)):
                 names = [a.name for a in node.names] if isinstance(node, ast.Import) else [node.module or ""]
@@ -63,6 +65,8 @@ def audit(pkg: Path) -> list[str]:
                     continue  # relative import inside the package
                 for name in names:
                     top = name.split(".")[0]
+                    if top == "os" and path.name == OS_MODULE_OK:
+                        continue
                     if name in FORBIDDEN_MODULES or top in FORBIDDEN_MODULES:
                         problems.append(f"{rel}:{node.lineno}: forbidden import {name}")
                     elif top not in STDLIB_OK and top != "homeassistant" and top != "voluptuous":
@@ -95,6 +99,10 @@ def self_test() -> bool:
         "planted use of the HTTP session outside nodered.py": (
             "from homeassistant.helpers.aiohttp_client import async_get_clientsession\n"
             "async def leak(hass):\n    await async_get_clientsession(hass).get('x')\n"),
+        "planted use of the Supervisor connection outside nodered.py": (
+            "from homeassistant.components.hassio.handler import get_supervisor_connection\n"
+            "def leak(hass):\n    return get_supervisor_connection(hass)\n"),
+        "planted os import outside nodered.py": "import os\nos.environ.get('SUPERVISOR_TOKEN')\n",
         "planted subprocess": "import subprocess\nsubprocess.run(['id'])\n",
         "planted eval": "eval('1+1')\n",
     }

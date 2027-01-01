@@ -58,7 +58,7 @@ Open the integration and press **Configure**:
 - **Home Assistant behind a switch**: add the switch between the router and Home Assistant in one step.
 - **Edit** or **remove** objects.
 - **Map settings**: language (Automatic follows Home Assistant), links, the name of the machine box, hidden integrations, which automations to show. When the Supervisor reports a KVM guest, the machine box is suggested as "Proxmox · VM HAOS".
-- **Node-RED flows**: the address of Node-RED's admin API, and a user and password if it asks for a login. See [Node-RED flows](#node-red-flows).
+- **Node-RED flows**: nothing to set for the Node-RED app; for another Node-RED, its admin API address and a login if it asks for one. See [Node-RED flows](#node-red-flows).
 - **Export or import settings**: copy your configuration as text, or paste it back after a reinstall. The setup can import it too.
 
 AdGuard Home, Node-RED, Tailscale and Mosquitto are recognised from the list of Supervisor apps and drawn inside the Home Assistant box (Mosquitto labels the MQTT broker).
@@ -153,11 +153,13 @@ Tap an integration or a group such as Zigbee2MQTT and choose **Show on the map**
 
 ## Node-RED flows
 
-Set the address under Configure → **Node-RED flows**, for example `http://192.168.1.10:1880`. The address is checked when you save. Leave it empty to turn the reading off. If Node-RED asks for a login, enter the user and password: they are used to get a short-lived token, which is revoked right after the read. If Node-RED has no token endpoint, as in the Supervisor's Node-RED app, the same user and password are sent as HTTP Basic: use your Home Assistant login there.
+**Node-RED as a Home Assistant app.** Nothing to set. With no address, Home Flow Explorer finds the app and reads its flows through the Supervisor, with no URL, password or certificate. It does this as a Home Assistant user: the owner, or the first administrator if there is no owner, because the app only opens its editor to administrators. It never sees a password; the Supervisor opens a session for that user, which lasts 15 minutes and is reused. Untick **Read the Node-RED app through Home Assistant** under Configure → **Node-RED flows** to stop it.
+
+**Another Node-RED.** Set the address under Configure → **Node-RED flows**, for example `http://192.168.1.10:1880`. An address always wins over the app. It is checked when you save. If Node-RED asks for a login, enter the user and password: they are used to get a short-lived token, which is revoked right after the read. If Node-RED has no token endpoint, as in the Supervisor's Node-RED app, the same user and password are sent as HTTP Basic: use your Home Assistant login there.
 
 If Node-RED runs with SSL (the Supervisor app does when `ssl` is on), the address must start with `https://`. When its certificate does not match the address, for instance because you reach it by IP, tick **Do not check the certificate**. That skips the check for this address only and is off by default.
 
-Home Flow Explorer reads `GET /flows` from the admin API, at most once a minute, and nothing else. It never changes a flow. The address and password stay in the integration's own settings and are left out of **Export or import settings**, so an export can be pasted into a bug report.
+Home Flow Explorer reads `GET /flows` from the admin API (or the app's ingress), at most once a minute, and nothing else. It never changes a flow. The address and password stay in the integration's own settings and are left out of **Export or import settings**, so an export can be pasted into a bug report.
 
 One chain of wired nodes is one flow, and the flows are grouped by Node-RED tab. Disabled tabs and disabled nodes are skipped.
 
@@ -209,7 +211,7 @@ The view only covers what goes through Home Assistant. A TV, a smart speaker or 
 
 The card runs in your browser with your Home Assistant session, and the integration runs inside Home Assistant itself, so both are kept to what the map needs.
 
-The card makes no network requests of its own. It talks to the integration over two admin-only websocket commands: one to get the map and one to save the layout you arranged. With `debug: true` it writes a line to Home Assistant's log. Everything that comes from the configuration is escaped before it reaches the page. The integration reads Home Assistant's registries and settings. It starts no processes and writes no files, and it opens a connection in one case only: the Node-RED address you set in the options, if you set one, which it asks for the flows and nothing else. That code lives in one module, and the audit fails if any other module touches the network or if an address is written in the code.
+The card makes no network requests of its own. It talks to the integration over two admin-only websocket commands: one to get the map and one to save the layout you arranged. With `debug: true` it writes a line to Home Assistant's log. Everything that comes from the configuration is escaped before it reaches the page. The integration reads Home Assistant's registries and settings. It starts no processes and writes no files, and it opens a connection in one case only: to read the Node-RED flows and nothing else, from the address you set in the options or, if none is set, from the Node-RED app through the Supervisor. That code lives in one module, and the audit fails if any other module touches the network or if an address is written in the code.
 
 Every change is checked by CI before it can be released. `tools/audit.mjs` scans the card for anything outside that scope (network calls, storage, dynamic code, unexpected Home Assistant calls), then runs it in a sandbox to confirm it defines only the card and its picker entry. `tools/audit.py` does the same for the integration's Python code. Both audits also run against copies with planted code, to prove they would catch it. A release is created only after these checks pass on `main`.
 

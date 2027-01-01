@@ -140,16 +140,18 @@
       },
       "nodered": {
         "title": "Node-RED flows",
-        "description": "Home Flow Explorer reads the flows from Node-RED's admin API (GET /flows) to draw them as scenarios. Leave the address empty to turn it off. User and password are only needed if Node-RED asks for a login. They are kept in this entry and are not part of the exported settings.",
+        "description": "Home Flow Explorer reads the flows from Node-RED's admin API (GET /flows) to draw them as scenarios. With Node-RED as a Home Assistant app, leave the address empty: the flows are read through Home Assistant, as you, and no password is needed. For another Node-RED, enter its address; user and password are only needed if it asks for a login. They are kept in this entry and are not part of the exported settings.",
         "data": {
           "nodered_url": "Node-RED address",
           "nodered_user": "User (optional)",
           "nodered_password": "Password (optional)",
-          "nodered_no_tls_check": "Do not check the certificate (https only)"
+          "nodered_no_tls_check": "Do not check the certificate (https only)",
+          "nodered_app": "Read the Node-RED app through Home Assistant (when no address is set)"
         },
         "data_description": {
-          "nodered_url": "For example http://192.168.1.10:1880. The address is checked when you save.",
-          "nodered_no_tls_check": "Turn on only for a Node-RED on your own network whose certificate does not match the address, such as the Supervisor's Node-RED app reached by IP."
+          "nodered_url": "Only for a Node-RED that is not the Home Assistant app, for example http://192.168.1.10:1880. The address is checked when you save.",
+          "nodered_no_tls_check": "Turn on only for a Node-RED on your own network whose certificate does not match the address, such as the Supervisor's Node-RED app reached by IP.",
+          "nodered_app": "Uses the Supervisor's own connection to the app, as the owner or the first administrator. Turn off to stop reading Node-RED without an address."
         }
       }
     },
@@ -165,7 +167,10 @@
       "nodered_plain_http": "The server refused a plain http request. If Node-RED has SSL on, start the address with https://.",
       "nodered_page": "Node-RED answered with a web page, not the flows. A login is probably in front of it: enter your Home Assistant user name and password.",
       "nodered_status": "Node-RED answered with an error instead of the flows. Check the address and port.",
-      "nodered_unexpected": "Node-RED answered, but not with a list of flows."
+      "nodered_unexpected": "Node-RED answered, but not with a list of flows.",
+      "nodered_app_not_running": "The Node-RED app is not running. Start it and try again.",
+      "nodered_app_forbidden": "The Node-RED app refused the user Home Assistant read it as. It needs an administrator; make the owner or an administrator active.",
+      "nodered_app_session": "Home Assistant could not open a session with the Node-RED app. Check that the Supervisor is running and that an owner or administrator user exists."
     }
   },
   "services": {

@@ -1,7 +1,7 @@
 """Constants for Home Flow Explorer."""
 
 DOMAIN = "home_flow_explorer"
-VERSION = "2.7.2"
+VERSION = "2.8.0"
 
 URL_BASE = "/home_flow_explorer_static"
 CARD_FILE = "home-flow-explorer.js"
@@ -20,6 +20,7 @@ CONF_NODERED_URL = "nodered_url"
 CONF_NODERED_USER = "nodered_user"
 CONF_NODERED_PASSWORD = "nodered_password"
 CONF_NODERED_NO_TLS_CHECK = "nodered_no_tls_check"
+CONF_NODERED_APP = "nodered_app"  # read the Supervisor's Node-RED app through ingress when no address is set
 
 DEFAULT_MAX_AUTOMATIONS = 6
 DEFAULT_MAX_GESTURES = 5

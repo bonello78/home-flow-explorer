@@ -203,3 +203,15 @@ def test_a_blueprint_is_not_promised_to_work_offline():
     out = build(_house({"use_blueprint": {"path": "x.yaml"}}), {**OPTS, "automations": ["automation.a0"]})
     s = next(s for s in out["scenarios"] if s["id"] == "a_a0")
     assert "not known" in s["offline"]
+
+
+def test_device_entry_ids_old_and_new_core():
+    from types import SimpleNamespace
+
+    from custom_components.home_flow_explorer.collect import _device_entry_ids
+
+    old = SimpleNamespace(config_entries={"a", "b"}, primary_config_entry="a")
+    new = SimpleNamespace(config_entry_id="c")
+    assert _device_entry_ids(old) == {"a", "b"}
+    assert _device_entry_ids(new) == {"c"}
+    assert _device_entry_ids(SimpleNamespace()) == set()

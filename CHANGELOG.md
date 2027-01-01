@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.8.0
+
+Node-RED as a Home Assistant app is read without an address or a password.
+
+What's new:
+
+- With no Node-RED address set, Home Flow Explorer finds the Node-RED app and reads its flows through the Supervisor's ingress, as the owner (or the first administrator). No URL, login or certificate setting. The read is `GET /flows` only, and a session is reused for 15 minutes.
+- Configure → Node-RED flows has a new option, **Read the Node-RED app through Home Assistant**, on by default. Turn it off to read nothing without an address. An address you set still wins, so an external Node-RED works as before.
+- New messages when the app is stopped, refuses the user, or no session can be opened.
+- The audit now also keeps the Supervisor connection and `os` inside `nodered.py`.
+
+Fixes:
+
+- A device's integrations are read from `config_entry_id` when Home Assistant no longer has `config_entries` on devices (announced for 2027.10). Before, the list of integrations on a device would have come out empty there. Older versions behave as before.
+
 ## 2.7.2
 
 Node-RED app, second try.

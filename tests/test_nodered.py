@@ -432,3 +432,172 @@ async def test_cached_read_is_not_reused_after_the_password_changes(hass, aiocli
     aioclient_mock.clear_requests()
     aioclient_mock.get("http://nr.local:1880/flows", json=FLOWS)
     assert "error" not in await async_nodered(hass, {**base, "nodered_password": "good"})
+
+
+# --- the Supervisor's Node-RED app, read through ingress ---------------------------------------------------------
+
+APP_BASE = "http://supervisor"
+APP_INFO = {"a0d7b954_nodered": {"state": "started", "ingress_entry": "/api/hassio_ingress/tok_en-1"}}
+
+
+@pytest.fixture
+def app(hass, aioclient_mock, monkeypatch):
+    from custom_components.home_flow_explorer import nodered
+    from homeassistant.helpers.aiohttp_client import async_get_clientsession
+
+    import copy
+
+    info = copy.deepcopy(APP_INFO)
+    monkeypatch.setattr("homeassistant.components.hassio.get_addons_info", lambda _h: info, raising=False)
+    monkeypatch.setattr(nodered, "_supervisor", lambda h: (async_get_clientsession(h), APP_BASE, {"Authorization": "Bearer core"}))
+    aioclient_mock.post(f"{APP_BASE}/ingress/session", json={"result": "ok", "data": {"session": "sess1"}})
+    aioclient_mock.get(f"{APP_BASE}/ingress/tok_en-1/flows", json=FLOWS)
+    return info
+
+
+async def test_app_flows_are_read_with_the_session_cookie_and_no_token(hass, aioclient_mock, app):
+    from custom_components.home_flow_explorer.nodered import async_fetch_flows_app
+
+    assert await async_fetch_flows_app(hass, "user1") == FLOWS
+    post, get = aioclient_mock.mock_calls
+    assert post[2] == {"user_id": "user1"}
+    assert get[3].get("Authorization") is None
+    # the session is kept: a second read opens none
+    await async_fetch_flows_app(hass, "user1")
+    assert [m for m, *_ in aioclient_mock.mock_calls].count("POST") == 1
+
+
+async def test_app_session_is_renewed_once_on_401(hass, aioclient_mock, app):
+    from custom_components.home_flow_explorer.nodered import async_fetch_flows_app
+
+    await async_fetch_flows_app(hass, "user1")
+    aioclient_mock.clear_requests()
+    aioclient_mock.post(f"{APP_BASE}/ingress/session", json={"data": {"session": "sess2"}})
+    aioclient_mock.get(f"{APP_BASE}/ingress/tok_en-1/flows", status=401)
+    with pytest.raises(NodeRedError) as err:
+        await async_fetch_flows_app(hass, "user1")
+    assert err.value.reason == "login"
+    assert [m for m, *_ in aioclient_mock.mock_calls] == ["GET", "POST", "GET"]
+
+
+@pytest.mark.parametrize("status,reason", [(403, "forbidden"), (502, "not_running"), (503, "not_running"), (500, "status")])
+async def test_app_errors(hass, aioclient_mock, app, status, reason):
+    from custom_components.home_flow_explorer.nodered import async_fetch_flows_app
+
+    aioclient_mock.clear_requests()
+    aioclient_mock.post(f"{APP_BASE}/ingress/session", json={"data": {"session": "s"}})
+    aioclient_mock.get(f"{APP_BASE}/ingress/tok_en-1/flows", status=status)
+    with pytest.raises(NodeRedError) as err:
+        await async_fetch_flows_app(hass, "u")
+    assert err.value.reason == reason
+
+
+async def test_app_page_and_bad_json_and_no_session(hass, aioclient_mock, app):
+    from custom_components.home_flow_explorer.nodered import async_fetch_flows_app
+
+    aioclient_mock.clear_requests()
+    aioclient_mock.post(f"{APP_BASE}/ingress/session", json={"data": {"session": "s"}})
+    aioclient_mock.get(f"{APP_BASE}/ingress/tok_en-1/flows", text="<html>")
+    with pytest.raises(NodeRedError) as err:
+        await async_fetch_flows_app(hass, "u")
+    assert err.value.reason == "page"
+    aioclient_mock.clear_requests()
+    aioclient_mock.post(f"{APP_BASE}/ingress/session", status=400)
+    with pytest.raises(NodeRedError) as err:
+        await async_fetch_flows_app(hass, "other")
+    assert err.value.reason == "session"
+
+
+async def test_app_not_installed_or_stopped(hass, aioclient_mock, app):
+    from custom_components.home_flow_explorer.nodered import async_fetch_flows_app
+
+    app["a0d7b954_nodered"]["state"] = "stopped"
+    with pytest.raises(NodeRedError) as err:
+        await async_fetch_flows_app(hass, "u")
+    assert err.value.reason == "not_running"
+    app.clear()
+    with pytest.raises(NodeRedError) as err:
+        await async_fetch_flows_app(hass, "u")
+    assert err.value.reason == "no_app"
+    assert not aioclient_mock.mock_calls
+
+
+async def test_app_is_read_as_the_owner_else_the_first_administrator(hass, monkeypatch):
+    from types import SimpleNamespace as U
+
+    from custom_components.home_flow_explorer.nodered import pick_user_id
+
+    assert await pick_user_id(hass) is None
+    owner = await hass.auth.async_create_user("Owner", group_ids=["system-admin"])  # the first user is the owner
+    await hass.auth.async_create_user("Other admin", group_ids=["system-admin"])
+    assert await pick_user_id(hass) == owner.id
+
+    def users(**kw):
+        return U(id=kw["id"], is_active=kw.get("active", True), system_generated=kw.get("system", False),
+                 is_owner=False, is_admin=kw.get("admin", False))
+
+    async def fake():
+        return [users(id="kid"), users(id="sys", admin=True, system=True), users(id="off", admin=True, active=False),
+                users(id="adm", admin=True)]
+
+    monkeypatch.setattr(hass.auth, "async_get_users", fake)
+    assert await pick_user_id(hass) == "adm"  # an ordinary user would get a 403 from the app
+
+
+async def test_collect_reads_the_app_without_an_address_and_the_address_wins(hass, aioclient_mock, app):
+    from custom_components.home_flow_explorer.collect import async_nodered
+
+    await hass.auth.async_create_user("Admin", group_ids=["system-admin"])
+    res = await async_nodered(hass, {})
+    assert res and res["chains"]
+    assert await async_nodered(hass, {"nodered_app": False}) is None
+    aioclient_mock.clear_requests()
+    aioclient_mock.get("http://nr.local:1880/flows", json=FLOWS)
+    res = await async_nodered(hass, {"nodered_url": "http://nr.local:1880"})
+    assert res and res["chains"]
+    assert all("ingress" not in str(u) for _m, u, *_ in aioclient_mock.mock_calls)
+
+
+async def test_collect_app_without_a_user_says_session(hass, aioclient_mock, app):
+    from custom_components.home_flow_explorer.collect import async_nodered
+
+    assert (await async_nodered(hass, {})) == {"error": "session"}
+
+
+async def test_supervisor_fallback_uses_the_environment_of_older_core(hass, monkeypatch):
+    from custom_components.home_flow_explorer import nodered
+
+    monkeypatch.setenv("SUPERVISOR", "172.30.32.2")
+    monkeypatch.setenv("SUPERVISOR_TOKEN", "t")
+    try:
+        from homeassistant.components.hassio.handler import get_supervisor_connection  # noqa: F401
+    except ImportError:
+        _s, base, headers = nodered._supervisor(hass)
+        assert base == "http://172.30.32.2" and headers == {"Authorization": "Bearer t"}
+        monkeypatch.delenv("SUPERVISOR")
+        with pytest.raises(NodeRedError) as err:
+            nodered._supervisor(hass)
+        assert err.value.reason == "no_app"
+
+
+async def test_options_step_reads_the_app_when_the_address_is_empty(hass, aioclient_mock, app):
+    assert await async_setup_component(hass, "http", {})
+    await hass.auth.async_create_user("Admin", group_ids=["system-admin"])
+    entry = MockConfigEntry(domain=DOMAIN, data={}, options={"objects": [{"id": "router", "name": "R", "kind": "router"}],
+                                                             "ha_link": "router", "wifi": "router"})
+    entry.add_to_hass(hass)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "nodered"})
+    done = await hass.config_entries.options.async_configure(result["flow_id"], {"nodered_url": ""})
+    assert done["type"] == data_entry_flow.FlowResultType.CREATE_ENTRY
+    assert entry.options["nodered_app"] is True and "nodered_url" not in entry.options
+    # a stopped app is said so, and nothing is saved
+    app["a0d7b954_nodered"]["state"] = "stopped"
+    aioclient_mock.clear_requests()
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "nodered"})
+    bad = await hass.config_entries.options.async_configure(result["flow_id"], {"nodered_url": ""})
+    assert bad["errors"] == {"base": "nodered_app_not_running"}
+    # with the option off nothing is read
+    off = await hass.config_entries.options.async_configure(result["flow_id"], {"nodered_url": "", "nodered_app": False})
+    assert off["type"] == data_entry_flow.FlowResultType.CREATE_ENTRY and entry.options["nodered_app"] is False

@@ -26,7 +26,7 @@ from homeassistant.helpers.selector import (
 
 from .collect import async_choices
 from .layout import clean_layout
-from .nodered import NodeRedError, async_fetch_flows, parse_flows, valid_url
+from .nodered import NodeRedError, async_fetch_flows, async_fetch_flows_app, find_app, parse_flows, pick_user_id, valid_url
 from .const import (
     CONF_AUTOMATIONS,
     CONF_EXCLUDED,
@@ -36,6 +36,7 @@ from .const import (
     CONF_LAYOUT,
     CONF_MAX_AUTOMATIONS,
     CONF_MAX_GESTURES,
+    CONF_NODERED_APP,
     CONF_NODERED_NO_TLS_CHECK,
     CONF_NODERED_PASSWORD,
     CONF_NODERED_URL,
@@ -294,7 +295,7 @@ class HomeFlowExplorerOptionsFlow(OptionsFlow):
         return self.async_show_form(step_id="ha_switch", data_schema=schema)
 
     async def async_step_nodered(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Where Node-RED's admin API is. Checked on submit; empty address turns the reading off."""
+        """Where Node-RED's admin API is. Checked on submit. An empty address reads the Supervisor's Node-RED app, if there is one."""
         self._load()
         errors: dict[str, str] = {}
         cur = self._opts
@@ -305,11 +306,23 @@ class HomeFlowExplorerOptionsFlow(OptionsFlow):
             user = (user_input.get(CONF_NODERED_USER) or "").strip()
             password = user_input.get(CONF_NODERED_PASSWORD) or ""
             no_tls = bool(user_input.get(CONF_NODERED_NO_TLS_CHECK))
+            app = bool(user_input.get(CONF_NODERED_APP, True))
             if not url:
                 for k in (CONF_NODERED_URL, CONF_NODERED_USER, CONF_NODERED_PASSWORD, CONF_NODERED_NO_TLS_CHECK):
                     self._opts.pop(k, None)
-                return self.async_create_entry(data=self._opts)
-            if not valid_url(url):
+                self._opts[CONF_NODERED_APP] = app
+                if app and find_app(self.hass):
+                    try:
+                        user_id = await pick_user_id(self.hass)
+                        if not user_id:
+                            raise NodeRedError("session")
+                        parse_flows(await async_fetch_flows_app(self.hass, user_id))
+                    except NodeRedError as err:
+                        errors["base"] = {"not_running": "nodered_app_not_running", "forbidden": "nodered_app_forbidden", "session": "nodered_app_session",
+                                          "login": "nodered_app_session", "page": "nodered_page", "status": "nodered_status"}.get(err.reason, "nodered_unexpected")
+                if not errors:
+                    return self.async_create_entry(data=self._opts)
+            elif not valid_url(url):
                 errors[CONF_NODERED_URL] = "invalid_url"
             else:
                 try:
@@ -320,12 +333,14 @@ class HomeFlowExplorerOptionsFlow(OptionsFlow):
                 if not errors:
                     self._opts.update({CONF_NODERED_URL: url.rstrip("/"), CONF_NODERED_USER: user, CONF_NODERED_PASSWORD: password})
                     self._opts[CONF_NODERED_NO_TLS_CHECK] = no_tls
+                    self._opts[CONF_NODERED_APP] = app
                     return self.async_create_entry(data=self._opts)
         schema = vol.Schema({
             vol.Optional(CONF_NODERED_URL, default=url): TextSelector(TextSelectorConfig(type=TextSelectorType.URL)),
             vol.Optional(CONF_NODERED_USER, default=user): TextSelector(),
             vol.Optional(CONF_NODERED_PASSWORD, default=""): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
             vol.Optional(CONF_NODERED_NO_TLS_CHECK, default=bool(cur.get(CONF_NODERED_NO_TLS_CHECK))): BooleanSelector(),
+            vol.Optional(CONF_NODERED_APP, default=bool(cur.get(CONF_NODERED_APP, True))): BooleanSelector(),
         })
         return self.async_show_form(step_id="nodered", data_schema=schema, errors=errors)
 
